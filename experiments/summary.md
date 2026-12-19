@@ -21,3 +21,4 @@ Validation candidate: 005 (user chose 1 candidate x 5 seeds).
 | 010 | mirp-cuda 30-day example: distance matrix, empty-plan shuttle, cuOpt fallback start | 74.60M @300 s | CG 80.71M @228 s | start-only changes |
 | 011 | parallel sub-MIPs / MPS; `--parallel N` portfolio | mirp-cuda 76.12M @300 s (2 seeds) | +2.0% vs single | N=2 sweet spot; MPS no measurable gain; family no gain |
 | 012 | decoder LP on GPU: PDLP + crossover | family 147,207 @300 s | +0.4% vs dual simplex | stress LP 2.1x faster, +12.1k |
+| 013 | stall stop via chunked sub-MIPs | f01 gain/s 6.1 vs 39.5 | rejected | cuOpt has no stall stop; improvements arrive at 3-7 s |
