@@ -64,6 +64,14 @@ def clean_schedule(sched: dict) -> dict:
     return sched
 
 
+# The decoder LP runs on the GPU: PDLP, then crossover to an exact vertex solution. Plain PDLP
+# (tolerance ~1e-4) gives plans the verifier rejects (handling limits exceeded by ~5e-4 kt); with
+# crossover every plan verified and profit matched or beat CPU dual simplex (exp 012).
+LP_METHOD = 1  # cuOpt: 0 concurrent, 1 PDLP, 2 dual simplex (CPU), 3 barrier
+LP_EXTRA = {"crossover": True}
+LP_TIME_LIMIT = 120.0
+
+
 class Decoder:
     def __init__(self, inst: Instance, nets=None, k_neighbours: int | None = None):
         self.inst = inst
@@ -83,7 +91,8 @@ class Decoder:
         if hit is not None:
             return hit
         m = self.model(routes)
-        res = solve_cuopt(m.b, time_limit=60.0, method=2, want_duals=True, threads=threads)
+        res = solve_cuopt(m.b, time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA, want_duals=True,
+                          threads=threads)
         self.calls += 1
         self.seconds += res.seconds
         if res.x is None or "Optimal" not in res.status:
