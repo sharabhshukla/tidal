@@ -19,3 +19,4 @@ Validation candidate: 005 (user chose 1 candidate x 5 seeds).
 | 008 | sub-MIPs skip untouched ships; stitching when full LP is slow | family f01 92,028 @300 s | +7.8% vs 007 | |
 | 009 | shuttle start always | dev 31,681 (1 run) | +72% vs 120 s baseline | family +62% @300 s vs 008 |
 | 010 | mirp-cuda 30-day example: distance matrix, empty-plan shuttle, cuOpt fallback start | 74.60M @300 s | CG 80.71M @228 s | start-only changes |
+| 011 | parallel sub-MIPs / MPS; `--parallel N` portfolio | mirp-cuda 76.12M @300 s (2 seeds) | +2.0% vs single | N=2 sweet spot; MPS no measurable gain; family no gain |
