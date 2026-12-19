@@ -44,8 +44,8 @@ def _simulate(T: int, V: int, P: int, K: int,
               cap: wp.array(dtype=wp.float64), hand: wp.array(dtype=wp.float64),
               opc: wp.array(dtype=wp.float64), load0: wp.array2d(dtype=wp.float64),
               base_op: wp.array2d(dtype=wp.int32), base_nd: wp.array3d(dtype=wp.int32),
-              cand_ship: wp.array(dtype=wp.int32), cand_op: wp.array2d(dtype=wp.int32),
-              cand_nd: wp.array3d(dtype=wp.int32),
+              cand_ship: wp.array2d(dtype=wp.int32), cand_op: wp.array3d(dtype=wp.int32),
+              cand_nd: wp.array4d(dtype=wp.int32),
               inv: wp.array3d(dtype=wp.float64), load: wp.array3d(dtype=wp.float64),
               flow: wp.array3d(dtype=wp.float64), lifted: wp.array3d(dtype=wp.float64),
               out_profit: wp.array(dtype=wp.float64), out_viol: wp.array(dtype=wp.float64)):
@@ -62,15 +62,18 @@ def _simulate(T: int, V: int, P: int, K: int,
     revenue = zero
     opcost = zero
     viol = zero
-    cs = cand_ship[c]
+    cs0 = cand_ship[c, 0]
+    cs1 = cand_ship[c, 1]
     for t in range(T):
         for p in range(P):
             for k in range(K):
                 flow[c, p, k] = zero
         for v in range(V):
             p = base_op[t, v]
-            if v == cs:
-                p = cand_op[c, t]
+            if v == cs0:
+                p = cand_op[c, 0, t]
+            elif v == cs1:
+                p = cand_op[c, 1, t]
             if p < 0:
                 continue
             handled = zero
@@ -97,8 +100,10 @@ def _simulate(T: int, V: int, P: int, K: int,
                         w = zero
                         for j in range(3):
                             d = base_nd[t, v, j]
-                            if v == cs:
-                                d = cand_nd[c, t, j]
+                            if v == cs0:
+                                d = cand_nd[c, 0, t, j]
+                            elif v == cs1:
+                                d = cand_nd[c, 1, t, j]
                             if d >= 0:
                                 if has[d, k] == 1:
                                     w += wp.max(zero, tmax[d, k] - inv[c, d, k])
@@ -110,8 +115,10 @@ def _simulate(T: int, V: int, P: int, K: int,
                             w = zero
                             for j in range(3):
                                 d = base_nd[t, v, j]
-                                if v == cs:
-                                    d = cand_nd[c, t, j]
+                                if v == cs0:
+                                    d = cand_nd[c, 0, t, j]
+                                elif v == cs1:
+                                    d = cand_nd[c, 1, t, j]
                                 if d >= 0:
                                     if has[d, k] == 1:
                                         w += wp.max(zero, tmax[d, k] - inv[c, d, k])
@@ -165,11 +172,21 @@ def _simulate(T: int, V: int, P: int, K: int,
 
 # ------------------------------------------------------------------------------------------ host side
 
-@dataclass
+@dataclass(frozen=True)
 class Move:
-    ship: int
     kind: str
-    calls: list  # new call list [(port, arrival, departure)]
+    changes: tuple  # ((ship, new calls ((port, arrival, departure), ...)), ...): one or two ships
+
+    @staticmethod
+    def one(ship: int, kind: str, calls) -> "Move":
+        return Move(kind, ((ship, tuple(calls)),))
+
+    @property
+    def ships(self) -> tuple:
+        return tuple(v for v, _ in self.changes)
+
+
+MAX_CHANGED = 2  # ships changed by one candidate (kernel layout)
 
 
 class Screen:
@@ -253,16 +270,21 @@ class Screen:
         rows = [self.ship_rows(c) for c in base_calls]
         base_op = np.stack([r[0] for r in rows], axis=1)  # (T, V)
         base_nd = np.stack([r[1] for r in rows], axis=1)  # (T, V, L)
-        cand_ship = np.full(n, -1, dtype=np.int32)
-        cand_op = np.full((n, T), -1, dtype=np.int32)
-        cand_nd = np.full((n, T, LOOKAHEAD), -1, dtype=np.int32)
+        cand_ship = np.full((n, MAX_CHANGED), -1, dtype=np.int32)
+        cand_op = np.full((n, MAX_CHANGED, T), -1, dtype=np.int32)
+        cand_nd = np.full((n, MAX_CHANGED, T, LOOKAHEAD), -1, dtype=np.int32)
         base_cost = [self.route_cost(v, c) for v, c in enumerate(base_calls)]
         total_cost = sum(base_cost)
         cost = np.full(n, total_cost)
+        rows_cache: dict = {}
         for i, m in enumerate(moves):
-            cand_ship[i] = m.ship
-            cand_op[i], cand_nd[i] = self.ship_rows(m.calls)
-            cost[i] = total_cost - base_cost[m.ship] + self.route_cost(m.ship, m.calls)
+            for j, (v, calls) in enumerate(m.changes):
+                hit = rows_cache.get(calls)
+                if hit is None:
+                    hit = rows_cache[calls] = (*self.ship_rows(list(calls)), self.route_cost(v, list(calls)))
+                cand_ship[i, j] = v
+                cand_op[i, j], cand_nd[i, j] = hit[0], hit[1]
+                cost[i] += hit[2] - base_cost[v]
         self._buffers(n)
         d = self.device
         i32 = lambda a: wp.array(np.ascontiguousarray(a, dtype=np.int32), dtype=wp.int32, device=d)
@@ -306,61 +328,117 @@ class Screen:
         d = min(a + length - 1, self.T)
         if a > self.T:
             return None
+        head = list(head)
         if rest:
             delta = max(0, d + self._tt(v, p, rest[0][0]) - rest[0][1])
             rest = self._shift(rest, delta)
         return head + [(p, a, d)] + rest
 
-    def moves(self, calls, rng: np.random.Generator, limit: int | None = None) -> list[Move]:
-        """Every one-ship move of the plan (or a random sample of `limit`)."""
+    def moves(self, calls, rng: np.random.Generator, limit: int | None = None, rich: bool = True) -> list[Move]:
+        """Every one-ship move of the plan (or a random sample of `limit`). Basic moves: remove a
+        call, truncate the route, insert a visit (minimum stay), change a call's port, stay +-1.
+        rich adds: insert a visit with 1-2 periods more than the minimum stay, insert a round trip
+        (a visit, then one of the other kind), delay a call by 1-2 periods, and put an idle ship to
+        work with a round trip from its start."""
         inst, out = self.inst, []
+        P = inst.ports
+
+        def add(v, kind, m):
+            if m:
+                out.append((v, kind, m))
+
         for v, C in enumerate(calls):
             if not C:
+                if rich:
+                    ship = inst.ships[v]
+                    p0 = inst.port_index[ship.start_port]
+                    a0 = ship.start_period
+                    start = [(p0, a0, min(a0 + P[p0].min_stay - 1, self.T))]
+                    for m in self._round_trips(v, start, 0):
+                        add(v, "activate", m)
                 continue
             n = len(C)
-            for i in range(1, n):  # remove call i
-                out.append(Move(v, "remove", C[:i] + C[i + 1:]))
-            for i in range(n):  # truncate after call i
-                if i < n - 1:
-                    out.append(Move(v, "truncate", C[:i + 1]))
-            for i in range(n):  # insert a visit after call i
+            for i in range(1, n):
+                add(v, "remove", C[:i] + C[i + 1:])
+            for i in range(n - 1):
+                add(v, "truncate", C[:i + 1])
+            for i in range(n):
                 pi, _, di = C[i]
                 for p in self.nb[pi]:
-                    if not inst.ports[p].tanks or (i + 1 < n and p == C[i + 1][0]):
+                    if not P[p].tanks or (i + 1 < n and p == C[i + 1][0]):
                         continue
-                    m = self._place(v, C[:i + 1], p, di + self._tt(v, pi, p), inst.ports[p].min_stay, C[i + 1:])
-                    if m:
-                        out.append(Move(v, "insert", m))
-            for i in range(1, n):  # change the port of call i (same kind)
+                    extra = range(0, 3) if rich else range(0, 1)
+                    for e in extra:
+                        length = P[p].min_stay + e
+                        if length > P[p].max_stay:
+                            break
+                        add(v, "insert", self._place(v, C[:i + 1], p, di + self._tt(v, pi, p), length, C[i + 1:]))
+                if rich:
+                    for m in self._round_trips(v, C, i):
+                        add(v, "round_trip", m)
+            for i in range(1, n):
                 pp, _, dp = C[i - 1]
-                kind = inst.ports[C[i][0]].kind
+                kind = P[C[i][0]].kind
                 for p in self.nb[pp]:
-                    if p == C[i][0] or inst.ports[p].kind != kind or (i + 1 < n and p == C[i + 1][0]):
+                    if p == C[i][0] or P[p].kind != kind or (i + 1 < n and p == C[i + 1][0]):
                         continue
-                    length = min(max(C[i][2] - C[i][1] + 1, inst.ports[p].min_stay), inst.ports[p].max_stay)
-                    m = self._place(v, C[:i - 1 + 1], p, max(C[i][1], dp + self._tt(v, pp, p)), length, C[i + 1:])
-                    if m:
-                        out.append(Move(v, "swap_port", m))
-            for i in range(n):  # stay one period longer / shorter
+                    length = min(max(C[i][2] - C[i][1] + 1, P[p].min_stay), P[p].max_stay)
+                    add(v, "swap_port", self._place(v, C[:i], p, max(C[i][1], dp + self._tt(v, pp, p)), length, C[i + 1:]))
+            for i in range(n):
                 p, a, d = C[i]
                 for delta in (1, -1):
                     if delta < 0 and d - a + 1 <= 1:
                         continue
-                    m = self._place(v, C[:i], p, a, d - a + 1 + delta, C[i + 1:])
-                    if m:
-                        out.append(Move(v, "stay+" if delta > 0 else "stay-", m))
-        out = [m for m in out if self._ok(m.ship, m.calls)]
-        if limit is not None and len(out) > limit:
-            out = [out[i] for i in rng.choice(len(out), limit, replace=False)]
-        return out
+                    add(v, "stay+" if delta > 0 else "stay-", self._place(v, C[:i], p, a, d - a + 1 + delta, C[i + 1:]))
+                if rich and i > 0:
+                    for delay in (1, 2):
+                        add(v, "delay", self._place(v, C[:i], p, a + delay, d - a + 1, C[i + 1:]))
+        moves = [Move.one(v, k, m) for v, k, m in out if self._ok(v, m)]
+        moves = list(dict.fromkeys(moves))  # the same new route from different moves: once
+        if limit is not None and len(moves) > limit:
+            moves = [moves[i] for i in rng.choice(len(moves), limit, replace=False)]
+        return moves
+
+    def _round_trips(self, v, C, i):
+        """C with a visit to p1 and then to p2 of the other kind inserted after call i."""
+        P = self.inst.ports
+        pi, _, di = C[i]
+        n = len(C)
+        for p1 in self.nb[pi]:
+            if not P[p1].tanks or p1 == pi:
+                continue
+            a1 = di + self._tt(v, pi, p1)
+            d1 = a1 + P[p1].min_stay - 1
+            if d1 >= self.T:
+                continue
+            for p2 in self.nb[p1]:
+                if p2 == p1 or not P[p2].tanks or P[p2].kind == P[p1].kind or (i + 1 < n and p2 == C[i + 1][0]):
+                    continue
+                m = self._place(v, C[:i + 1] + [(p1, a1, d1)], p2, d1 + self._tt(v, p1, p2), P[p2].min_stay, C[i + 1:])
+                if m:
+                    yield m
+
+    @staticmethod
+    def pairs(moves: list[Move], score: np.ndarray, top: int, limit: int) -> list[Move]:
+        """Two-ship candidates: the best-scored one-ship moves of `top` combined two at a time across
+        different ships (at most `limit`, best score sums first)."""
+        order = [int(i) for i in np.argsort(-score)[:top]]
+        cand = []
+        for x in range(len(order)):
+            for y in range(x + 1, len(order)):
+                a, b = moves[order[x]], moves[order[y]]
+                if a.ships[0] != b.ships[0]:
+                    cand.append((score[order[x]] + score[order[y]], a, b))
+        cand.sort(key=lambda c: -c[0])
+        return [Move(f"{a.kind}+{b.kind}", a.changes + b.changes) for _, a, b in cand[:limit]]
 
     def routes_of(self, sol: Solution, move: Move):
-        """Network route of a move (None if the ship network does not contain it)."""
-        names = [dict(port=self.inst.ports[p].name, arrival=a, departure=d) for p, a, d in move.calls]
-        try:
-            r = route_from_calls(self.inst, self.dec.ix[move.ship], names)
-        except KeyError:
-            return None
+        """Network routes of a move (None if a ship network does not contain it)."""
         routes = list(sol.routes)
-        routes[move.ship] = r
+        for v, calls in move.changes:
+            names = [dict(port=self.inst.ports[p].name, arrival=a, departure=d) for p, a, d in calls]
+            try:
+                routes[v] = route_from_calls(self.inst, self.dec.ix[v], names)
+            except KeyError:
+                return None
         return routes

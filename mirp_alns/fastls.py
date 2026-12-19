@@ -19,12 +19,14 @@ from mirp_alns.warpsim import Screen
 
 TOP = 24  # moves decoded per step before declaring a local optimum
 BATCH = 8  # decoded together (concurrent LPs); the best improving one is taken
+REPLICAS = 10_000  # candidates screened per step: all one-ship moves, then two-ship pairs
+PAIR_TOP = 150  # one-ship moves combined into pairs
 CONFIRM = 4  # exact decodes per step, best estimate first
 BLOCKS = False  # rank the top moves with one block-diagonal PDLP (no crossover), confirm exactly
 
 
 def _accept(st, sol, new, m, n_moves, log, on_best) -> bool:
-    log(f"ls step {st['steps'] + 1}: {m.kind} ship {m.ship} {sol.profit:.1f} -> {new.profit:.1f} "
+    log(f"ls step {st['steps'] + 1}: {m.kind} ships {list(m.ships)} {sol.profit:.1f} -> {new.profit:.1f} "
         f"({n_moves} moves screened)")
     st["steps"] += 1
     if on_best:
@@ -37,18 +39,24 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
                  top: int = TOP, rng: np.random.Generator | None = None, on_best=None, log=print) -> tuple[Solution, dict]:
     rng = rng or np.random.default_rng(0)
     st = dict(steps=0, decoded=0, screened=0, screen_s=0.0, lp_s=0.0, block_solves=0, block_fallbacks=0)
-    tried: set = set()  # (ship, calls) decoded from earlier plans that did not improve
+    tried: set = set()  # Move.changes decoded from earlier plans that did not improve
     while time.perf_counter() < deadline - 1.0:
         t = time.perf_counter()
         calls = scr.calls(sol)
-        moves = [m for m in scr.moves(calls, rng) if (m.ship, tuple(m.calls)) not in tried]
+        moves = [m for m in scr.moves(calls, rng) if m.changes not in tried]
         if not moves:
             break
         est0, v0 = scr.evaluate(calls, [])
         est, viol = scr.evaluate(calls, moves)
+        score = est - VIOLATION_WEIGHT * np.maximum(0.0, viol - v0[0])
+        if REPLICAS > len(moves):  # two-ship candidates from the best one-ship moves, up to REPLICAS
+            two = [m for m in scr.pairs(moves, score - est0[0], PAIR_TOP, REPLICAS - len(moves)) if m.changes not in tried]
+            if two:
+                est2, viol2 = scr.evaluate(calls, two)
+                moves = moves + two
+                score = np.concatenate([score, est2 - VIOLATION_WEIGHT * np.maximum(0.0, viol2 - v0[0])])
         st["screen_s"] += time.perf_counter() - t
         st["screened"] += len(moves)
-        score = est - VIOLATION_WEIGHT * np.maximum(0.0, viol - v0[0])
         improved = False
         t = time.perf_counter()
         ranked = [moves[int(i)] for i in np.argsort(-score)[:top]]
@@ -78,7 +86,7 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
                         break
                 if improved:
                     break
-                tried.update((m.ship, tuple(m.calls)) for m, _ in chunk)
+                tried.update(m.changes for m, _ in chunk)
         if not improved and pairs and (not BLOCKS or est_lp is None) and time.perf_counter() < deadline - 1.0:
             # stacked LP failed (an infeasible plan in the stack) or BLOCKS off: exact, 8 at a time
             if BLOCKS:
@@ -96,7 +104,7 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
                     improved = _accept(st, sol, new, m, len(moves), log, on_best)
                     sol = new
                     break
-                tried.update((m.ship, tuple(m.calls)) for m, _ in chunk)
+                tried.update(m.changes for m, _ in chunk)
         st["lp_s"] += time.perf_counter() - t
         if not improved:
             break
