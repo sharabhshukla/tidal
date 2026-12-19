@@ -15,14 +15,34 @@ import time
 import numpy as np
 
 from mirp_alns.decoder import Decoder, Solution
+from mirp_alns.warpmoves import extra_moves
 from mirp_alns.warpsim import Screen
 
 TOP = 24  # moves decoded per step before declaring a local optimum
 BATCH = 8  # decoded together (concurrent LPs); the best improving one is taken
 REPLICAS = 10_000  # candidates screened per step: all one-ship moves, then two-ship pairs
 PAIR_TOP = 150  # one-ship moves combined into pairs
+MAX_REUSE = 2  # times one ship change may appear among the moves decoded in a step
+EXTRA = True  # warpmoves operators: relocate, exchange, two_opt, reshuttle
 CONFIRM = 4  # exact decodes per step, best estimate first
 BLOCKS = False  # rank the top moves with one block-diagonal PDLP (no crossover), confirm exactly
+
+
+def _diverse(moves, score, top: int) -> list:
+    """The `top` best-scored moves, each ship change appearing in at most MAX_REUSE of them (else the
+    list fills with pairs that all share one failing move)."""
+    used: dict = {}
+    out = []
+    for i in np.argsort(-score):
+        m = moves[int(i)]
+        if any(used.get(c, 0) >= MAX_REUSE for c in m.changes):
+            continue
+        for c in m.changes:
+            used[c] = used.get(c, 0) + 1
+        out.append(m)
+        if len(out) == top:
+            break
+    return out
 
 
 def _accept(st, sol, new, m, n_moves, log, on_best) -> bool:
@@ -43,7 +63,10 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
     while time.perf_counter() < deadline - 1.0:
         t = time.perf_counter()
         calls = scr.calls(sol)
-        moves = [m for m in scr.moves(calls, rng) if m.changes not in tried]
+        moves = scr.moves(calls, rng)
+        if EXTRA:
+            moves = list(dict.fromkeys(moves + extra_moves(scr, calls, rng)))
+        moves = [m for m in moves if m.changes not in tried]
         if not moves:
             break
         est0, v0 = scr.evaluate(calls, [])
@@ -59,7 +82,7 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
         st["screened"] += len(moves)
         improved = False
         t = time.perf_counter()
-        ranked = [moves[int(i)] for i in np.argsort(-score)[:top]]
+        ranked = _diverse(moves, score, top)
         pairs = [(m, scr.routes_of(sol, m)) for m in ranked]
         pairs = [(m, r) for m, r in pairs if r is not None]
         est_lp = None

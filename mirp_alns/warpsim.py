@@ -422,7 +422,7 @@ class Screen:
     def pairs(moves: list[Move], score: np.ndarray, top: int, limit: int) -> list[Move]:
         """Two-ship candidates: the best-scored one-ship moves of `top` combined two at a time across
         different ships (at most `limit`, best score sums first)."""
-        order = [int(i) for i in np.argsort(-score)[:top]]
+        order = [int(i) for i in np.argsort(-score) if len(moves[int(i)].changes) == 1][:top]
         cand = []
         for x in range(len(order)):
             for y in range(x + 1, len(order)):
