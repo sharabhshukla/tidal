@@ -38,3 +38,18 @@ MPS isn't needed at N = 2. On a Cloud Run L4 the CPU count (not the GPU) bounds 
 2 searches × 4 threads; the benefit there is unmeasured.
 Not done: parallel repair inside one search (disjoint neighbourhoods merged). On the family it is
 bounded by the same small 180 → 300 s gain.
+
+## Portfolio with MPS: 4, 6, 8 searches (mirp-cuda example, 300 s, 16 threads split)
+
+| searches × threads | starts found | best profit | improvements per search | GPU peak / mean utilisation |
+|---|---|---|---|---|
+| 1 × 16 (no MPS) | 1 of 1 | 74.60M | 26 | – |
+| **2 × 8** (no MPS) | 2 of 2 | **76.12M** | 18–23 | – |
+| 4 × 4 (MPS) | 4 of 4 (66.0–69.8M) | 73.97M | 11–13 | 1.4 GB / 96% |
+| 6 × 2 (MPS) | 4 of 6 | 71.27M | 0–1 | 2.6 GB / 95% |
+| 8 × 2 (MPS) | 2 of 8 | 70.98M | 1 | 2.8 GB / 89% |
+
+From 4 searches on, the GPU is saturated (about 95% utilisation) as well as the CPU. The cuOpt
+whole-model start gets worse with fewer threads, and at 6–8 it often finds no start in its 60 s.
+Searches then hardly improve. **2 searches is the maximum that pays on this machine.** A bigger
+GPU and more CPU cores (e.g. an 8-vCPU Cloud Run L4 is not that) would be needed for 4+.
