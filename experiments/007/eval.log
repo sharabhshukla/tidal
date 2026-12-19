@@ -1,0 +1,24 @@
+  stress01_p20c80_s100_k5_180d: feasible=True profit=338161.165489892 det=True wall=1796s
+
+=== val007_stress  set=stress  T=1800s  seed=0  reruns=1
+instance                           feas det mean profit   spread    baseline  vs base       bound     gap  ttb s wall s
+stress01_p20c80_s100_k5_180d          Y   Y    338161.2      0.0 -        - -       -    545   1796
+fitness (mean over instances of mean verified profit over reruns) = 338161.17   feasible 1/1   deterministic 1/1   mean vs baseline = -
+  dev01_p2c6_s4_k3: feasible=True profit=17684.282500000078 det=False wall=113s
+  dev02_p3c8_s6_k5: feasible=True profit=25475.56500000003 det=False wall=114s
+  dev03_p2c10_s6_k4_skew: feasible=True profit=23106.49999999996 det=False wall=114s
+  dev04_p4c8_s8_k6_split: feasible=True profit=30432.41499999994 det=False wall=113s
+  dev05_p3c9_s5_k5_smallfleet: feasible=True profit=33614.82500000017 det=False wall=113s
+  dev06_p2c8_s10_k5_bigfleet: feasible=True profit=37934.6850200499 det=False wall=113s
+  dev07_p3c12_s8_k5_sparse: feasible=True profit=19786.94499999997 det=False wall=113s
+
+=== exp007  set=dev  T=120s  seed=0  reruns=2
+instance                           feas det mean profit   spread    baseline  vs base       bound     gap  ttb s wall s
+dev01_p2c6_s4_k3                      Y   N     17684.3    798.5     13095.9  +35.04%     25908.8 +31.74%    112    113
+dev02_p3c8_s6_k5                      Y   N     25475.6  11583.5     16104.5  +58.19%     54132.2 +52.94%    112    114
+dev03_p2c10_s6_k4_skew                Y   N     23106.5   4755.0      9889.0 +133.66%     36506.9 +36.71%    104    114
+dev04_p4c8_s8_k6_split                Y   N     30432.4   5718.4     30330.1   +0.34%     59100.2 +48.51%    112    113
+dev05_p3c9_s5_k5_smallfleet           Y   N     33614.8     47.7     21760.0  +54.48%     61290.6 +45.16%    112    113
+dev06_p2c8_s10_k5_bigfleet            Y   N     37934.7    224.0     28619.5  +32.55%     52064.3 +27.14%    112    113
+dev07_p3c12_s8_k5_sparse              Y   N     19786.9     96.9      9710.0 +103.78%     38447.8 +48.54%    108    113
+fitness (mean over instances of mean verified profit over reruns) = 26862.17   feasible 7/7   deterministic 0/7   mean vs baseline = +59.72%

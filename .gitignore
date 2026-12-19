@@ -1,0 +1,14 @@
+# environments and tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+.claude/
+.agents/
+
+# generated outputs (regenerable with mirp_alns.evaluate / mirp_alns.solve / the API)
+mirp_alns/runs/
+mirp_alns/*.log
+api_jobs/
+*.tmp

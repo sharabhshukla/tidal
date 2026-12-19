@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "cuopt-mip-algorithm-discovery": {
+      "commit": "d83896723649ff4fd8b81d9cfeb18dda24bd9a6d",
+      "computedHash": "d852feabfeeec70eb32102fbb1d47fb1390f8dd8df16d2d159d788e977553ccb",
+      "skillPath": "skills/cuopt-mip-algorithm-discovery/SKILL.md",
+      "source": "NVIDIA/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

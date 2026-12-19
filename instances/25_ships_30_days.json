@@ -1,0 +1,1412 @@
+{
+ "name": "25_ships_15_ports_5_products_30_days",
+ "horizon": 30,
+ "products": [
+  "product_a",
+  "product_b",
+  "product_c",
+  "product_d",
+  "product_e"
+ ],
+ "ports": [
+  {
+   "name": "Port 01",
+   "kind": "producer",
+   "x": 4.14,
+   "y": 51.95,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 02",
+   "kind": "producer",
+   "x": -95.02,
+   "y": 29.73,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 03",
+   "kind": "producer",
+   "x": 103.84,
+   "y": 1.26,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 04",
+   "kind": "producer",
+   "x": 49.67,
+   "y": 27.04,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 05",
+   "kind": "producer",
+   "x": 129.39,
+   "y": 35.45,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 400.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 23.52,
+     "price": 100.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 06",
+   "kind": "consumer",
+   "x": 139.66,
+   "y": 35.45,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 07",
+   "kind": "consumer",
+   "x": 121.6,
+   "y": 31.35,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 08",
+   "kind": "consumer",
+   "x": -118.27,
+   "y": 33.74,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 09",
+   "kind": "consumer",
+   "x": 4.32,
+   "y": 51.27,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 10",
+   "kind": "consumer",
+   "x": -46.3,
+   "y": -23.96,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 11",
+   "kind": "consumer",
+   "x": 72.85,
+   "y": 18.95,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 12",
+   "kind": "consumer",
+   "x": 151.23,
+   "y": -33.85,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 13",
+   "kind": "consumer",
+   "x": 18.44,
+   "y": -33.9,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 14",
+   "kind": "consumer",
+   "x": 0.11,
+   "y": 49.48,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  },
+  {
+   "name": "Port 15",
+   "kind": "consumer",
+   "x": 9.97,
+   "y": 53.54,
+   "tanks": [
+    {
+     "product": "product_a",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_b",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_c",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_d",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    },
+    {
+     "product": "product_e",
+     "tank_min": 0.0,
+     "tank_max": 500.0,
+     "initial": 300.0,
+     "rate_min": 8.399999999999999,
+     "rate_max": 57.599999999999994,
+     "price": 2500.0
+    }
+   ],
+   "port_fee": 1000.0,
+   "min_stay": 1,
+   "max_stay": 3
+  }
+ ],
+ "ships": [
+  {
+   "name": "Coastal 01",
+   "capacity": 25.0,
+   "speed_kn": 10.0,
+   "cost_per_nm": 3.25,
+   "charter_per_day": 0.0,
+   "handling_per_period": 25.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Coastal 02",
+   "capacity": 25.0,
+   "speed_kn": 10.0,
+   "cost_per_nm": 3.25,
+   "charter_per_day": 0.0,
+   "handling_per_period": 25.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Coastal 03",
+   "capacity": 25.0,
+   "speed_kn": 10.0,
+   "cost_per_nm": 3.25,
+   "charter_per_day": 0.0,
+   "handling_per_period": 25.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Coastal 04",
+   "capacity": 25.0,
+   "speed_kn": 10.0,
+   "cost_per_nm": 3.25,
+   "charter_per_day": 0.0,
+   "handling_per_period": 25.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Coastal 05",
+   "capacity": 25.0,
+   "speed_kn": 10.0,
+   "cost_per_nm": 3.25,
+   "charter_per_day": 0.0,
+   "handling_per_period": 25.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Handysize 01",
+   "capacity": 75.0,
+   "speed_kn": 12.0,
+   "cost_per_nm": 6.5,
+   "charter_per_day": 0.0,
+   "handling_per_period": 75.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Handysize 02",
+   "capacity": 75.0,
+   "speed_kn": 12.0,
+   "cost_per_nm": 6.5,
+   "charter_per_day": 0.0,
+   "handling_per_period": 75.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Handysize 03",
+   "capacity": 75.0,
+   "speed_kn": 12.0,
+   "cost_per_nm": 6.5,
+   "charter_per_day": 0.0,
+   "handling_per_period": 75.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Handysize 04",
+   "capacity": 75.0,
+   "speed_kn": 12.0,
+   "cost_per_nm": 6.5,
+   "charter_per_day": 0.0,
+   "handling_per_period": 75.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Handysize 05",
+   "capacity": 75.0,
+   "speed_kn": 12.0,
+   "cost_per_nm": 6.5,
+   "charter_per_day": 0.0,
+   "handling_per_period": 75.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 01",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 01",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 05",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 02",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 05",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 03",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 04",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 04",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 04",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 05",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 04",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 06",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 04",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 07",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 03",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 08",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 03",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 09",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 03",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 10",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 11",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 12",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 13",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 14",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  },
+  {
+   "name": "Large Tanker 15",
+   "capacity": 400.0,
+   "speed_kn": 14.0,
+   "cost_per_nm": 13.0,
+   "charter_per_day": 0.0,
+   "handling_per_period": 200.0,
+   "operating_cost": 250.0,
+   "start_port": "Port 02",
+   "start_period": 1,
+   "initial_load": {}
+  }
+ ],
+ "distance_nm": {
+  "Port 01": {
+   "Port 01": 0.0,
+   "Port 02": 5043.5,
+   "Port 03": 8368.2,
+   "Port 04": 6530.4,
+   "Port 05": 10941.7,
+   "Port 06": 11303.2,
+   "Port 07": 10574.1,
+   "Port 08": 7812.7,
+   "Port 09": 83.6,
+   "Port 10": 5484.4,
+   "Port 11": 6365.4,
+   "Port 12": 11661.5,
+   "Port 13": 6304.2,
+   "Port 14": 233.5,
+   "Port 15": 297.7
+  },
+  "Port 02": {
+   "Port 01": 5043.5,
+   "Port 02": 0.0,
+   "Port 03": 11759.3,
+   "Port 04": 9921.6,
+   "Port 05": 9709.1,
+   "Port 06": 9356.0,
+   "Port 07": 10199.6,
+   "Port 08": 4517.1,
+   "Port 09": 5037.1,
+   "Port 10": 5614.3,
+   "Port 11": 9756.6,
+   "Port 12": 9380.2,
+   "Port 13": 7603.7,
+   "Port 14": 4862.9,
+   "Port 15": 5243.6
+  },
+  "Port 03": {
+   "Port 01": 8368.2,
+   "Port 02": 11759.3,
+   "Port 03": 0.0,
+   "Port 04": 3766.9,
+   "Port 05": 2579.4,
+   "Port 06": 2940.9,
+   "Port 07": 2211.8,
+   "Port 08": 7791.2,
+   "Port 09": 8361.7,
+   "Port 10": 9060.4,
+   "Port 11": 2510.9,
+   "Port 12": 4222.5,
+   "Port 13": 5712.5,
+   "Port 14": 8182.7,
+   "Port 15": 8634.2
+  },
+  "Port 04": {
+   "Port 01": 6530.4,
+   "Port 02": 9921.6,
+   "Port 03": 3766.9,
+   "Port 04": 0.0,
+   "Port 05": 6340.4,
+   "Port 06": 6701.9,
+   "Port 07": 5972.9,
+   "Port 08": 11552.2,
+   "Port 09": 6524.0,
+   "Port 10": 8517.5,
+   "Port 11": 1434.0,
+   "Port 12": 7426.2,
+   "Port 13": 5169.7,
+   "Port 14": 6345.0,
+   "Port 15": 6796.4
+  },
+  "Port 05": {
+   "Port 01": 10941.7,
+   "Port 02": 9709.1,
+   "Port 03": 2579.4,
+   "Port 04": 6340.4,
+   "Port 05": 0.0,
+   "Port 06": 674.0,
+   "Port 07": 511.1,
+   "Port 08": 5272.9,
+   "Port 09": 10935.2,
+   "Port 10": 11465.7,
+   "Port 11": 5084.5,
+   "Port 12": 4691.1,
+   "Port 13": 8117.8,
+   "Port 14": 10756.3,
+   "Port 15": 11207.7
+  },
+  "Port 06": {
+   "Port 01": 11303.2,
+   "Port 02": 9356.0,
+   "Port 03": 2940.9,
+   "Port 04": 6701.9,
+   "Port 05": 674.0,
+   "Port 06": 0.0,
+   "Port 07": 1030.5,
+   "Port 08": 4919.8,
+   "Port 09": 11296.8,
+   "Port 10": 11595.8,
+   "Port 11": 5446.0,
+   "Port 12": 4363.4,
+   "Port 13": 8451.7,
+   "Port 14": 11117.8,
+   "Port 15": 11569.2
+  },
+  "Port 07": {
+   "Port 01": 10574.1,
+   "Port 02": 10199.6,
+   "Port 03": 2211.8,
+   "Port 04": 5972.9,
+   "Port 05": 511.1,
+   "Port 06": 1030.5,
+   "Port 07": 0.0,
+   "Port 08": 5763.4,
+   "Port 09": 10567.7,
+   "Port 10": 11098.1,
+   "Port 11": 4716.9,
+   "Port 12": 4642.5,
+   "Port 13": 7750.3,
+   "Port 14": 10388.7,
+   "Port 15": 10840.2
+  },
+  "Port 08": {
+   "Port 01": 7812.7,
+   "Port 02": 4517.1,
+   "Port 03": 7791.2,
+   "Port 04": 11552.2,
+   "Port 05": 5272.9,
+   "Port 06": 4919.8,
+   "Port 07": 5763.4,
+   "Port 08": 0.0,
+   "Port 09": 7806.3,
+   "Port 10": 7565.1,
+   "Port 11": 10296.3,
+   "Port 12": 6631.8,
+   "Port 13": 9554.5,
+   "Port 14": 7632.1,
+   "Port 15": 8078.7
+  },
+  "Port 09": {
+   "Port 01": 83.6,
+   "Port 02": 5037.1,
+   "Port 03": 8361.7,
+   "Port 04": 6524.0,
+   "Port 05": 10935.2,
+   "Port 06": 11296.8,
+   "Port 07": 10567.7,
+   "Port 08": 7806.3,
+   "Port 09": 0.0,
+   "Port 10": 5477.9,
+   "Port 11": 6359.0,
+   "Port 12": 11655.1,
+   "Port 13": 6297.7,
+   "Port 14": 227.0,
+   "Port 15": 361.8
+  },
+  "Port 10": {
+   "Port 01": 5484.4,
+   "Port 02": 5614.3,
+   "Port 03": 9060.4,
+   "Port 04": 8517.5,
+   "Port 05": 11465.7,
+   "Port 06": 11595.8,
+   "Port 07": 11098.1,
+   "Port 08": 7565.1,
+   "Port 09": 5477.9,
+   "Port 10": 0.0,
+   "Port 11": 8037.2,
+   "Port 12": 7917.3,
+   "Port 13": 3508.2,
+   "Port 14": 5299.0,
+   "Port 15": 5750.4
+  },
+  "Port 11": {
+   "Port 01": 6365.4,
+   "Port 02": 9756.6,
+   "Port 03": 2510.9,
+   "Port 04": 1434.0,
+   "Port 05": 5084.5,
+   "Port 06": 5446.0,
+   "Port 07": 4716.9,
+   "Port 08": 10296.3,
+   "Port 09": 6359.0,
+   "Port 10": 8037.2,
+   "Port 11": 0.0,
+   "Port 12": 6270.6,
+   "Port 13": 4689.3,
+   "Port 14": 6180.0,
+   "Port 15": 6631.4
+  },
+  "Port 12": {
+   "Port 01": 11661.5,
+   "Port 02": 9380.2,
+   "Port 03": 4222.5,
+   "Port 04": 7426.2,
+   "Port 05": 4691.1,
+   "Port 06": 4363.4,
+   "Port 07": 4642.5,
+   "Port 08": 6631.8,
+   "Port 09": 11655.1,
+   "Port 10": 7917.3,
+   "Port 11": 6270.6,
+   "Port 12": 0.0,
+   "Port 13": 6523.1,
+   "Port 14": 11476.1,
+   "Port 15": 11927.5
+  },
+  "Port 13": {
+   "Port 01": 6304.2,
+   "Port 02": 7603.7,
+   "Port 03": 5712.5,
+   "Port 04": 5169.7,
+   "Port 05": 8117.8,
+   "Port 06": 8451.7,
+   "Port 07": 7750.3,
+   "Port 08": 9554.5,
+   "Port 09": 6297.7,
+   "Port 10": 3508.2,
+   "Port 11": 4689.3,
+   "Port 12": 6523.1,
+   "Port 13": 0.0,
+   "Port 14": 6118.7,
+   "Port 15": 6570.2
+  },
+  "Port 14": {
+   "Port 01": 233.5,
+   "Port 02": 4862.9,
+   "Port 03": 8182.7,
+   "Port 04": 6345.0,
+   "Port 05": 10756.3,
+   "Port 06": 11117.8,
+   "Port 07": 10388.7,
+   "Port 08": 7632.1,
+   "Port 09": 227.0,
+   "Port 10": 5299.0,
+   "Port 11": 6180.0,
+   "Port 12": 11476.1,
+   "Port 13": 6118.7,
+   "Port 14": 0.0,
+   "Port 15": 499.9
+  },
+  "Port 15": {
+   "Port 01": 297.7,
+   "Port 02": 5243.6,
+   "Port 03": 8634.2,
+   "Port 04": 6796.4,
+   "Port 05": 11207.7,
+   "Port 06": 11569.2,
+   "Port 07": 10840.2,
+   "Port 08": 8078.7,
+   "Port 09": 361.8,
+   "Port 10": 5750.4,
+   "Port 11": 6631.4,
+   "Port 12": 11927.5,
+   "Port 13": 6570.2,
+   "Port 14": 499.9,
+   "Port 15": 0.0
+  }
+ }
+}

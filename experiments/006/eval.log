@@ -1,0 +1,6 @@
+  stress01_p20c80_s100_k5_180d: feasible=True profit=321211.1654308927 det=True wall=1798s
+
+=== val006_stress  set=stress  T=1800s  seed=0  reruns=1
+instance                           feas det mean profit   spread    baseline  vs base       bound     gap  ttb s wall s
+stress01_p20c80_s100_k5_180d          Y   Y    321211.2      0.0 -        - -       -    138   1798
+fitness (mean over instances of mean verified profit over reruns) = 321211.17   feasible 1/1   deterministic 1/1   mean vs baseline = -

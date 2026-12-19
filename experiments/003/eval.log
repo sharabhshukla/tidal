@@ -1,0 +1,18 @@
+  dev01_p2c6_s4_k3: feasible=True profit=15475.782500000001 det=False wall=113s
+  dev02_p3c8_s6_k5: feasible=True profit=24014.889999999978 det=False wall=113s
+  dev03_p2c10_s6_k4_skew: feasible=True profit=20717.222499999963 det=False wall=114s
+  dev04_p4c8_s8_k6_split: feasible=True profit=26596.684999999856 det=False wall=113s
+  dev05_p3c9_s5_k5_smallfleet: feasible=True profit=35002.410000000156 det=False wall=114s
+  dev06_p2c8_s10_k5_bigfleet: feasible=True profit=35316.55752004995 det=False wall=113s
+  dev07_p3c12_s8_k5_sparse: feasible=True profit=16547.66749999996 det=False wall=113s
+
+=== exp003  set=dev  T=120s  seed=0  reruns=2
+instance                           feas det mean profit   spread    baseline  vs base       bound     gap  ttb s wall s
+dev01_p2c6_s4_k3                      Y   N     15475.8   3558.5     13095.9  +18.17%     25908.8 +40.27%    111    113
+dev02_p3c8_s6_k5                      Y   N     24014.9   3590.4     16104.5  +49.12%     54132.2 +55.64%     36    113
+dev03_p2c10_s6_k4_skew                Y   N     20717.2    440.2      9889.0 +109.50%     36506.9 +43.25%     70    114
+dev04_p4c8_s8_k6_split                Y   N     26596.7   2355.5     30330.1  -12.31%     59100.2 +55.00%     91    113
+dev05_p3c9_s5_k5_smallfleet           Y   N     35002.4   1734.4     21760.0  +60.86%     61290.6 +42.89%     50    114
+dev06_p2c8_s10_k5_bigfleet            Y   N     35316.6   3098.7     28619.5  +23.40%     52064.3 +32.17%    103    113
+dev07_p3c12_s8_k5_sparse              Y   N     16547.7   3093.7      9710.0  +70.42%     38447.8 +56.96%    100    113
+fitness (mean over instances of mean verified profit over reruns) = 24810.17   feasible 7/7   deterministic 0/7   mean vs baseline = +45.59%
