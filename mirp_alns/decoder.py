@@ -2,7 +2,8 @@
 
 A route fixes the ship's path *and* the periods in which it operates (operate
 vs pass arc at each stay). With every route fixed the monolith is a pure LP: quantities, ship loads, inventories, production and
-sales. It is solved with cuOpt dual simplex (deterministic, vertex-exact).
+sales. It is solved on the GPU with cuOpt PDLP + crossover (vertex-exact, exp 012); decode_many
+solves several plans' LPs concurrently (exp 014).
 The returned profit is recomputed from the cleaned schedule with the same rules
 verify.py applies (operating cost only for periods that move cargo), so it is the
 number verify.py will report.
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from mirp_alns.instance import Instance
-from mirp_alns.lp import solve_cuopt
+from mirp_alns.lp import solve_cuopt, solve_lp_blocks, solve_lps
 from mirp_alns.monolith import Monolith, build_monolith, extract_schedule
 from mirp_alns.network import build_network
 from mirp_alns.routes import NetIndex, decoder_mask
@@ -70,6 +71,7 @@ def clean_schedule(sched: dict) -> dict:
 LP_METHOD = 1  # cuOpt: 0 concurrent, 1 PDLP, 2 dual simplex (CPU), 3 barrier
 LP_EXTRA = {"crossover": True}
 LP_TIME_LIMIT = 120.0
+LP_WORKERS = 8  # LPs solved at once by decode_many
 
 
 class Decoder:
@@ -80,21 +82,52 @@ class Decoder:
         self.calls = 0
         self.seconds = 0.0
         self._cache: dict[tuple, Solution] = {}
+        self.block_calls = 0
+        self.block_seconds = 0.0
 
     def model(self, routes: list[np.ndarray]) -> Monolith:
         masks = {v: decoder_mask(self.ix[v], r) for v, r in enumerate(routes)}
         return build_monolith(self.inst, self.nets, arc_mask=masks, relax=True)
 
     def decode(self, routes: list[np.ndarray], threads: int | None = None) -> Solution | None:
-        key = tuple(tuple(int(a) for a in r) for r in routes)
-        hit = self._cache.get(key)
-        if hit is not None:
-            return hit
-        m = self.model(routes)
-        res = solve_cuopt(m.b, time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA, want_duals=True,
-                          threads=threads)
-        self.calls += 1
-        self.seconds += res.seconds
+        return self.decode_many([routes], threads=threads)[0]
+
+    def decode_many(self, routes_list: list[list[np.ndarray]], threads: int | None = None,
+                    workers: int = LP_WORKERS) -> list[Solution | None]:
+        """Decode several plans; their LPs are solved concurrently (small PDLP solves are latency
+        bound, so 8 at once give ~2.5x the throughput of one at a time, exp 014)."""
+        keys = [tuple(tuple(int(a) for a in r) for r in routes) for routes in routes_list]
+        out: list[Solution | None] = [self._cache.get(k) for k in keys]
+        todo = [i for i, hit in enumerate(out) if hit is None]
+        if not todo:
+            return out
+        models = [self.model(routes_list[i]) for i in todo]
+        if len(models) == 1:
+            results = [solve_cuopt(models[0].b, time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA,
+                                   want_duals=True, threads=threads)]
+        else:
+            results = solve_lps([m.b for m in models], time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA,
+                                threads=threads, want_duals=True, workers=workers)
+        for i, m, res in zip(todo, models, results):
+            self.calls += 1
+            self.seconds += res.seconds / max(1, min(workers, len(models)))  # wall-clock share
+            out[i] = self._finish(routes_list[i], keys[i], m, res)
+        return out
+
+    def estimate_many(self, routes_list: list[list[np.ndarray]], threads: int | None = None) -> list[float | None] | None:
+        """Approximate profits of several plans from ONE block-diagonal PDLP solve without crossover
+        (about 1e-5 relative, exp 014): good for ranking, not for accepting (not vertex-exact).
+        None if the stacked LP failed as a whole (e.g. one plan infeasible)."""
+        models = [self.model(r) for r in routes_list]
+        results = solve_lp_blocks([m.b for m in models], time_limit=LP_TIME_LIMIT, method=LP_METHOD, threads=threads)
+        self.block_calls += 1
+        self.block_seconds += results[0].seconds if results else 0.0
+        if not results or results[0].x is None:
+            return None
+        return [schedule_profit(self.inst, clean_schedule(extract_schedule(m, r.x, tol=1e-4)))
+                for m, r in zip(models, results)]
+
+    def _finish(self, routes, key, m: Monolith, res) -> Solution | None:
         if res.x is None or "Optimal" not in res.status:
             return None
         sched = clean_schedule(extract_schedule(m, res.x, tol=QTY_EPS))

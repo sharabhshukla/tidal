@@ -160,7 +160,7 @@ def main() -> None:
             best = polished
             on_best(best)
     log(f"done: profit {best.profit:.2f} iterations {st.iterations} improvements {st.improvements} "
-        f"deadline_hit {st.deadline_hit} decoder calls {dec.calls} ({dec.seconds:.1f}s) gains {st.op_gains}")
+        f"deadline_hit {st.deadline_hit} ls steps {st.ls_steps} ({st.ls_seconds:.1f}s) decoder calls {dec.calls} ({dec.seconds:.1f}s) stacked LPs {dec.block_calls} ({dec.block_seconds:.1f}s) gains {st.op_gains}")
 
     _write(Path(args.out), best.schedule)
     if args.trace:

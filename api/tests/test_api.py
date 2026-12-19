@@ -70,7 +70,9 @@ def test_warm_start_from_previous_plan(client, solved):
     r = client.post("/jobs", json={"instance": INSTANCE, "time_limit": 15, "initial_schedule": prev})
     job = wait(client, r.json()["id"])
     assert job["status"] == "succeeded", job
-    assert job["progress"][0][1] == pytest.approx(solved["best_profit"], rel=1e-6)  # starts at the previous plan
+    # starts from the previous plan: its routes re-decoded, never worse (an equally optimal LP vertex
+    # may move cargo in fewer periods, saving operating cost)
+    assert job["progress"][0][1] >= solved["best_profit"] - 1e-6 * abs(solved["best_profit"])
 
 
 def test_verify_endpoint(client, solved):
