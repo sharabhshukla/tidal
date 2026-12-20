@@ -23,6 +23,7 @@ PAIR_TOP = 150  # best one-ship moves combined into pairs
 TOP = 24  # moves decoded per step before declaring a local optimum
 BATCH = 8  # moves decoded together
 MAX_REUSE = 2
+REPAIR_DECODE_EVERY = 10  # min_conflicts: steps between exact feasibility checks
 VIOLATION_WEIGHT = 1e6  # moves that break more inventory limits than the plan rank last
 
 
@@ -64,6 +65,43 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
         if on_best:
             on_best(sol)
     return sol, steps
+
+
+def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, threads: int | None = None,
+                  log=print) -> Solution | None:
+    """Repair an infeasible plan (after Minton et al.'s min-conflicts): always take the one-ship change
+    that leaves the least inventory violation in the screen, ties by profit, never returning to a plan
+    already visited. The screen is pessimistic, so the exact LP is also asked every few steps."""
+    plan = Solution(list(routes), float("-inf"), {})
+    calls = scr.calls(plan)
+    visited = {_plan_key(calls)}
+    step = 0
+    while time.perf_counter() < deadline:
+        moves = scr.moves(calls)
+        if not moves:
+            return None
+        est, viol = scr.evaluate(calls, moves)
+        for i in np.lexsort((-est, np.round(viol, 3))):
+            new = list(calls)
+            for v, c in moves[i].changes:
+                new[v] = list(c)
+            if _plan_key(new) not in visited and (r := scr.routes_of(plan, moves[i])) is not None:
+                break
+        else:
+            return None
+        calls, plan, step = new, Solution(r, float("-inf"), {}), step + 1
+        visited.add(_plan_key(calls))
+        if viol[i] < 1e-3 or step % REPAIR_DECODE_EVERY == 0:
+            sol = dec.decode(plan.routes, threads=threads)
+            log(f"min-conflicts step {step}: violation {viol[i]:.1f} kt, "
+                + (f"feasible, profit {sol.profit:.1f}" if sol else "still infeasible"))
+            if sol is not None:
+                return sol
+    return None
+
+
+def _plan_key(calls) -> tuple:
+    return tuple(tuple(c) for c in calls)
 
 
 def _score(scr: Screen, calls, moves, viol0: float) -> np.ndarray:

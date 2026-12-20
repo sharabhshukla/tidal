@@ -5,7 +5,8 @@
 
 Pipeline:
   1. start: full-horizon producer->consumer shuttles with quantities from the exact LP (or the
-     routes of --init, e.g. yesterday's plan; or, if neither is feasible, cuOpt on the whole model);
+     routes of --init, e.g. yesterday's plan); an infeasible shuttle plan is repaired by min-conflicts
+     on the GPU screen, with cuOpt on the whole model as the last resort;
   2. local search (fastls.py): ~10,000 route moves screened on the GPU per step, the best decoded
      exactly; runs on every new current plan;
   3. ALNS: destroy operators pick ships and a time window, a time-restricted cuOpt sub-MIP
@@ -87,10 +88,11 @@ def main() -> None:
         idle = dec.decode([IDLE_ROUTE.copy() for _ in inst.ships], threads=args.threads)
         if idle is None:
             log("the all-idle plan is infeasible (e.g. mandatory production must be lifted): shuttles only")
-        sol = shuttle.build(dec, idle, k_neighbours=K_NEIGHBOURS, threads=args.threads, log=log)
+        budget = min(MONOLITH_START_MAX, MONOLITH_START_SHARE * args.time_limit)  # per fallback
+        sol = shuttle.build(dec, idle, k_neighbours=K_NEIGHBOURS, threads=args.threads,
+                            repair_deadline=time.perf_counter() + budget, log=log)
         if sol is None:
-            budget = min(MONOLITH_START_MAX, MONOLITH_START_SHARE * args.time_limit)
-            log(f"shuttle plan infeasible too: cuOpt on the whole model for {budget:.0f}s to find a start")
+            log(f"no feasible shuttle plan: cuOpt on the whole model for {budget:.0f}s to find a start")
             sol = from_monolith(dec, time_limit=budget, seed=args.seed, threads=args.threads)
         if sol is None:
             log("no feasible starting plan found")

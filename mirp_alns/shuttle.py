@@ -20,9 +20,11 @@ import math
 import numpy as np
 
 from mirp_alns.decoder import Decoder, Solution
+from mirp_alns.fastls import min_conflicts
 from mirp_alns.network import neighbours
 from mirp_alns.routes import IDLE_ROUTE, route_from_calls
 from mirp_alns.screen import ship_contribution
+from mirp_alns.warpsim import Screen
 
 
 def _remaining_demand(inst, sol):
@@ -109,10 +111,11 @@ def _plan_ship(inst, ship, allowed, rem, sup):
 
 
 def build(dec: Decoder, sol: Solution | None, *, k_neighbours: int | None, threads: int | None,
-          log=print) -> Solution | None:
+          repair_deadline: float, log=print) -> Solution | None:
     """Add shuttles to the idle ships of `sol`. `sol` may be None when no plan without shuttles is
     feasible (e.g. mandatory production that overflows unless ships lift it); the result is then the
-    first feasible plan, or None if the shuttle plan is infeasible too."""
+    first feasible plan. An infeasible shuttle plan is then repaired (fastls.min_conflicts) until
+    `repair_deadline`; None if that fails too."""
     inst = dec.inst
     allowed = neighbours(inst, k_neighbours)
     rem, sup = _remaining_demand(inst, sol), _supply(inst)
@@ -144,6 +147,9 @@ def build(dec: Decoder, sol: Solution | None, *, k_neighbours: int | None, threa
         new = dec.decode(routes, threads=threads)
         if new is None:
             log("shuttle: decoder found the plan infeasible")
+            if best is None:
+                best = min_conflicts(dec, Screen(dec, k_neighbours), routes, deadline=repair_deadline,
+                                     threads=threads, log=log)
             break
         contrib = ship_contribution(inst, new)
         losers = [v for v in range(len(routes)) if len(routes[v]) > 1 and contrib[v] < 0 and len(base[v]) <= 1]
