@@ -1,6 +1,6 @@
 """Per-ship acyclic time-space network with stay nodes (p, t, k).
 
-Follows Section 1 of mirp_cg_variations_v4.pdf: a stay node is "ship at port p
+A stay node is "ship at port p
 in period t, k-th period of the current visit". Every stay is split into an
 entry and an exit vertex joined by a *pass* arc and (if the port has tanks) an
 *operate* arc. Turnaround limits live in the network, so any source-sink path

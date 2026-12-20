@@ -217,7 +217,6 @@ uv run pytest api/tests -q                   # API tests: real solves on the GPU
 | `api/` | REST API: job queue, live progress, verified results |
 | `Dockerfile` | container image |
 | `REPORT.md` | model, algorithm, results and known limitations |
-| `docs/` | mathematical model reference |
 
 ## License
 

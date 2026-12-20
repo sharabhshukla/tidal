@@ -7,7 +7,6 @@
 .pytest_cache
 api_jobs
 api/tests
-docs
 .agents
 .claude
 instances

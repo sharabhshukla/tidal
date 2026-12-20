@@ -8,7 +8,7 @@ quantities are continuous, and a visit lasts 1–3 periods of one day. Profit is
 purchases, sailing, port fees, operating cost and charter (charged for the whole horizon if a ship
 is used).
 
-The compact model is Corollary 1 (Variation B) of `docs/mirp_cg_variations_v4.pdf`, extended to
+The compact model is an arc-flow MILP over
 several products. It has one time-space network per ship, with stay nodes (port, period, k).
 `mirp_alns/verify.py` checks every reported schedule independently.
 

@@ -1,8 +1,7 @@
 """Compact arc-flow MILP (the "monolith") for the multi-product MIRP.
 
-This is the compact formulation of Corollary 1 in mirp_cg_variations_v4.pdf
-(Variation B with every ship's route variables written directly in the
-master), extended from one product to the instance's product set:
+Every ship's route variables are written directly in one model (no column
+generation), over the instance's product set:
 
   min  sum_v sum_a c_a x_a + sum_{p prod, k, t} price g_pkt - sum_{p cons, k, t} price s_pkt
   s.t. x^v is a unit source-sink flow in G_v                         (flow)
