@@ -77,7 +77,7 @@ gcloud builds submit --region europe-west1 --tag "$IMAGE" --machine-type e2-high
 gcloud run deploy tidal-solver --region europe-west1 --image "$IMAGE" \
   --gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 8 --memory 32Gi --no-cpu-throttling \
   --min-instances 0 --max-instances 1 --concurrency 20 --timeout 3600 --port 8080 \
-  --no-allow-unauthenticated
+  --set-env-vars MIRP_API_THREADS=8 --no-allow-unauthenticated
 ```
 
 This needs the Cloud Run, Cloud Build and Artifact Registry APIs enabled, an Artifact Registry
@@ -99,12 +99,85 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>/result"   # verified 
 
 | setting | value | why |
 |---|---|---|
-| GPU | 1 × NVIDIA L4 | one solve at a time per GPU |
-| CPU / memory | 8 vCPU / 32 GiB, CPU always allocated | solves continue after `POST /jobs` returns |
-| instances | min 0, max 1 | no cost when idle; jobs are held in the instance's memory |
+| GPU | 1 × NVIDIA L4 | one solve at a time per GPU; Cloud Run requires at least 4 vCPU and 16 GiB with it |
+| CPU / memory | 8 vCPU / 32 GiB | 8 solver threads; the vessel networks of a 50-vessel problem need a few GB |
+| CPU allocation | always allocated (`--no-cpu-throttling`) | `POST /jobs` returns at once and the solve continues in the background |
+| instances | min 0, max 1 | no cost when idle; jobs are held in one instance's memory, so a second instance would not know them |
+| concurrency | 20 | status polls run in parallel; solves queue one per GPU |
 | request timeout | 3600 s | `POST /solve` waits for the whole solve |
+| authentication | required | callers send an identity token |
 
-The endpoints, request format and configuration are described in [api/README.md](api/README.md).
+**Operational notes**
+
+- **Cold starts.** The first request after scaling to zero pulls the image and loads CUDA, and the
+  first solve also initialises cuOpt and compiles the Warp kernel (about 12 s of the time limit).
+  Set `--min-instances 1` to avoid this; an idle GPU instance is billed.
+- **Keep background jobs alive.** With `--min-instances 0`, an instance whose only activity is a
+  background job can be shut down. Poll `GET /jobs/{id}` while it runs, or use `POST /solve`.
+- **Fetch results promptly.** Results live in the instance's in-memory `/tmp` and vanish when it
+  stops. For durable results, store them client-side or mount a Cloud Storage volume as
+  `MIRP_API_WORK_DIR`.
+- **CUDA driver.** The L4 driver supports CUDA 13.0 and cuOpt uses the 13.5 runtime, so the image
+  carries NVIDIA's forward-compatibility libraries; `docker/entrypoint.sh` enables them only when the
+  host driver is older than the runtime (`MIRP_CUDA_COMPAT=auto`, `on` or `off`).
+- **Scaling out.** One instance is one GPU and one solve at a time. For more throughput, put a shared
+  queue (for example Pub/Sub or Redis) in front and run one worker instance per GPU.
+
+## REST API
+
+Interactive OpenAPI documentation is served at `/docs`.
+
+| method | path | description |
+|---|---|---|
+| GET | `/health` | liveness, queued and running jobs, allowed time limits |
+| POST | `/jobs` | submit a solve; returns `202` with the job id |
+| GET | `/jobs` | list jobs, newest first (`?status_filter=running&limit=50`) |
+| GET | `/jobs/{id}` | status, best profit so far, progress `[[seconds, profit], ...]`, queue position |
+| GET | `/jobs/{id}/result` | verified schedule, profit and verification report (`409` until the job succeeds) |
+| GET | `/jobs/{id}/route-pool` | vessel routes found during the search |
+| DELETE | `/jobs/{id}` | cancel a queued or running job |
+| POST | `/solve` | submit and wait; the response arrives when the solve finishes |
+| POST | `/verify` | check any schedule against a problem; no solve, CPU only |
+
+A job moves from `queued` to `running` to `succeeded`, `failed` or `cancelled`. It fails if the
+solver crashes, overruns its time limit by the kill grace, or returns a schedule the verifier rejects.
+
+**Request body** (`POST /jobs` and `POST /solve`):
+
+```json
+{
+  "instance": { "name": "...", "horizon": 30, "products": ["..."], "ports": [...], "ships": [...] },
+  "time_limit": 180,
+  "seed": 0,
+  "threads": 8,
+  "initial_schedule": null
+}
+```
+
+- `instance`: the problem, in the format described below. It is validated before it is queued
+  (unique names, known products, valid start ports and days).
+- `time_limit`: seconds; default 180, allowed 20–900.
+- `initial_schedule`: optional warm start, such as yesterday's plan, for rolling re-planning.
+
+**Choosing a time limit.** A first feasible plan is found within 5–10 s on a laptop GPU, and 180 s
+gets within 0.2% of the 300 s result. On Cloud Run allow about twice the laptop time: 180 s there
+gives roughly the laptop's 60–120 s quality.
+
+**Configuration** (environment variables):
+
+| variable | default | meaning |
+|---|---|---|
+| `MIRP_API_DEFAULT_TIME_LIMIT` | `180` | seconds |
+| `MIRP_API_MIN_TIME_LIMIT` / `MIRP_API_MAX_TIME_LIMIT` | `20` / `900` | allowed range |
+| `MIRP_API_THREADS` | `8` | CPU threads per solve |
+| `MIRP_API_MAX_CONCURRENT` | `1` | solves at once; keep 1 per GPU |
+| `MIRP_API_KILL_GRACE` | `60` | seconds past the time limit before a solve is killed |
+| `MIRP_API_MAX_JOBS_KEPT` | `200` | finished jobs kept before the oldest are deleted |
+| `MIRP_API_WORK_DIR` | `/tmp/api_jobs` in the image | one folder per job: inputs, schedule, progress, log |
+
+Each solve runs in its own process, so GPU memory is released when it ends, cancelling is a clean
+kill, and the service runs exactly the command that was benchmarked. The API itself has no
+authentication; on Cloud Run, IAM provides it.
 
 ## Problem format
 
@@ -112,7 +185,7 @@ A problem is one JSON document:
 
 - **ports:** producer or consumer, location, port fee, minimum and maximum stay, and storage per
   product (inventory limits, initial inventory, daily production or consumption range, price);
-- **vessels:** capacity shared by all products, speed, cost per nautical mile, charter rate,
+- **ships:** vessel capacity shared by all products, speed, cost per nautical mile, charter rate,
   loading rate, start port and start day;
 - **horizon** in days and the list of **products**.
 
@@ -130,6 +203,7 @@ uv run python -m mirp_alns.solve mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.j
     --time-limit 180 --out schedule.json
 uv run python mirp_alns/verify.py mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.json schedule.json
 uv run uvicorn api.main:app --port 8000      # the REST API, with docs at /docs
+uv run pytest api/tests -q                   # API tests: real solves on the GPU, about 35 s
 ```
 
 | path | contents |
