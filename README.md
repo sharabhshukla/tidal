@@ -1,8 +1,10 @@
 # tidal
 
-**A GPU solver for multi-product maritime inventory routing.** It decides which tanker visits which
-port when, and what it loads and discharges there, so that profit is as high as possible while every
-tank at every port stays within its bounds. Built on [NVIDIA cuOpt](https://github.com/NVIDIA/cuopt)
+**A GPU solver for multi-product maritime inventory routing.** Ports produce or consume products and
+store them; a fleet of ships moves them between ports. Tidal decides which ship visits which port
+when, and how much of each product it loads or discharges, so that profit is as high as possible
+while inventory at every port stays within its bounds. It applies to any bulk products moved by
+sea, for example liquid or dry bulk products. Built on [NVIDIA cuOpt](https://github.com/NVIDIA/cuopt)
 and [NVIDIA Warp](https://github.com/NVIDIA/warp).
 
 [![ci](https://github.com/sharabhshukla/tidal/actions/workflows/ci.yml/badge.svg)](https://github.com/sharabhshukla/tidal/actions/workflows/ci.yml)
@@ -29,7 +31,7 @@ flowchart LR
 
 1. **Start.** Full-horizon shuttles between producers and consumers, with quantities from an exact LP.
 2. **Local search.** One NVIDIA Warp kernel simulates ~10,000 candidate route changes at once (one GPU
-   thread each, every day, ship and tank). The 24 most promising are priced exactly with cuOpt's LP
+   thread each, every day, ship, port and product). The 24 most promising are priced exactly with cuOpt's LP
    solver on the GPU, 8 at a time, and the best improving one is taken.
 3. **ALNS** to escape local optima: free a time window of the plan and re-optimise it with a small
    cuOpt MIP, warm-started from the current plan, accepted by simulated annealing.
@@ -69,8 +71,8 @@ uv run python mirp_alns/verify.py mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.
 uv run uvicorn api.main:app --port 8000
 ```
 
-Instances are JSON: ports with one tank per product (bounds, production or consumption rate, price),
-and ships (capacity, speed, costs, start). See [mirp_alns/README.md](mirp_alns/README.md) for the
+Instances are JSON: ports with storage per product (inventory bounds, production or consumption rate,
+price), and ships (capacity shared by all products, speed, costs, start). See [mirp_alns/README.md](mirp_alns/README.md) for the
 format and the generator.
 
 ## Deploy
