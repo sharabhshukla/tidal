@@ -278,11 +278,12 @@ class Screen:
         cost = np.full(n, sum(base_cost))
         rows_cache: dict = {}
         for i, m in enumerate(moves):
-            for j, (v, calls) in enumerate(m.changes):
-                if calls not in rows_cache:
-                    rows_cache[calls] = (*self.ship_rows(calls), self.route_cost(v, calls))
+            for j, change in enumerate(m.changes):
+                v, calls = change
+                if change not in rows_cache:  # by ship too: route costs differ between ships
+                    rows_cache[change] = (*self.ship_rows(calls), self.route_cost(v, calls))
                 cand_ship[i, j] = v
-                cand_op[i, j], cand_nd[i, j], route_cost = rows_cache[calls]
+                cand_op[i, j], cand_nd[i, j], route_cost = rows_cache[change]
                 cost[i] += route_cost - base_cost[v]
         self._buffers(n)
         wp.launch(_simulate, dim=n, device=DEVICE, inputs=[
