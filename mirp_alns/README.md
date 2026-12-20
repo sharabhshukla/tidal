@@ -35,7 +35,7 @@ cuOpt 26.10.1 / CUDA 13).
 | `generate.py` | deterministic instance generator (seeded) | data source |
 | `network.py` | per-ship time-space network, stay nodes (p,t,k) as in the PDF §1 | shared |
 | `monolith.py` | compact arc-flow MILP (PDF Corollary 1, multi-product); reused later as the repair sub-MIP via `arc_mask` | shared |
-| `lp.py` | sparse builder + cuOpt wrapper (seed, `mip_determinism_mode`, `work_limit`, incumbent callback) | shared |
+| `lp.py` | sparse builder + cuOpt wrapper (MIP: seed, determinism mode, incumbent callback; LPs: method, several at once) | shared |
 | `verify.py` | **FROZEN** independent checker; imports nothing from the solver | frozen after approval |
 | `evaluate.py` | **FROZEN** harness: runs, verifies, checks reruns, prints dashboard | frozen after approval |
 | `baselines/monolith_cuopt.py` | baseline: default cuOpt on the monolith, same CLI as `solve.py` | frozen |
@@ -87,14 +87,22 @@ Pipeline:
      shuttles are planned from an empty plan.
    - If that plan is infeasible too, cuOpt solves the whole sparsified model for up to 60 s to find
      a first plan (`init.from_monolith`).
-2. **ALNS** (`alns.py`). Destroy operators (`operators/destroy.py`: random ships, time window,
-   related ships, critical port, product shortfall) choose ships and a time window. The repair
-   (`submip.py`) is a cuOpt sub-MIP that models only that window: the past is constant, and exact
-   end-of-window intervals keep the fixed future feasible. It is warm-started from the current plan.
-   Acceptance uses simulated annealing, adaptive operator weights and restarts.
-3. **Quantities.** The exact full-plan LP (`decoder.py`) runs after each repair while it is cheap
-   (under 1 s). Otherwise each plan is stitched from the sub-MIP's own quantities, and the best plan
-   is polished by the LP once at the end.
+2. **Local search** (`fastls.py`, `warpsim.py`). Each step screens about 10,000 candidate route
+   changes on the GPU with NVIDIA Warp, one thread per candidate simulating every day, ship and
+   tank with a greedy quantity rule (~0.25 s). Candidates are every one-ship move of the plan
+   (remove, truncate, insert a visit or a round trip, change a port, stay longer or shorter, delay,
+   activate an idle ship) plus pairs of the best ones on different ships. The 24 best-ranked are
+   decoded exactly, 8 LPs at a time, and the best improving one is taken. It runs on every new
+   current plan until no ranked move improves.
+3. **ALNS** (`alns.py`), to leave local optima. Destroy operators (`operators/destroy.py`: random
+   ships, time window, related ships, critical port, product shortfall) choose ships and a time
+   window. The repair (`submip.py`) is a cuOpt sub-MIP that models only that window: the past is
+   constant, and exact end-of-window intervals keep the fixed future feasible. It is warm-started
+   from the current plan. Acceptance uses simulated annealing, adaptive operator weights and
+   restarts.
+4. **Quantities.** The exact full-plan LP (`decoder.py`, cuOpt PDLP + crossover on the GPU) runs
+   after each change while it is cheap (under 1 s). Otherwise each sub-MIP plan is stitched from
+   its own quantities, and the best plan is polished by the LP once at the end.
 
 Sailing is restricted to each port's 8 nearest ports plus its 2 nearest producers (`network.py`).
 Ship networks are time-space graphs with stay nodes (port, period, k-th period of the visit).
@@ -104,9 +112,11 @@ Ship networks are time-space graphs with stay nodes (port, period, k-th period o
 | `solve.py` | CLI, the pipeline above, trace and route pool output (trace rewritten after every improvement) |
 | `shuttle.py` | full-horizon shuttle start |
 | `init.py` | warm start from a schedule; cuOpt whole-model fallback start |
+| `fastls.py` | local search: screen moves on the GPU, confirm the best with the exact LP |
+| `warpsim.py` | the GPU screen: route moves and their greedy inventory simulation (NVIDIA Warp) |
 | `alns.py`, `operators/` | ALNS loop, destroy and repair operators |
 | `submip.py` | time-restricted repair sub-MIP and plan stitching |
-| `decoder.py` | exact LP: quantities, rates and inventories for fixed routes |
+| `decoder.py` | exact LP: quantities, rates and inventories for fixed routes; several plans at once |
 | `screen.py` | per-ship contribution, lost sales and shortfall statistics used by the operators |
 | `routes.py`, `network.py` | route encoding, network masks, time-space networks |
 | `verify_sea.py` | `verify.py`'s rules with an instance's own `distance_nm` matrix (sea routes) |

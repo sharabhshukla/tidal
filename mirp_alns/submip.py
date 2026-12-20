@@ -294,7 +294,7 @@ def stitch(dec: Decoder, sol: Solution, routes, x, xs, q, rate, ta: int, tb: int
                 vals[t - 1] = float(x[rate[p, k, t]])
             port_rates[port.name][k] = vals
     sched = clean_schedule({"instance": sol.schedule.get("instance"), "ships": ships, "port_rates": port_rates})
-    return Solution([np.asarray(r) for r in routes], schedule_profit(inst, sched), sched, None)
+    return Solution([np.asarray(r) for r in routes], schedule_profit(inst, sched), sched)
 
 
 __all__ = ["Neighbourhood", "build", "repair", "stitch"]

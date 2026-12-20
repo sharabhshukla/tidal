@@ -1,7 +1,7 @@
 """GPU screen for ALNS route moves: greedy inventory simulation of thousands of candidates (NVIDIA Warp).
 
-A candidate is the current plan with one ship's route changed (moves below). For every candidate one
-GPU thread simulates all days, ships and port tanks with a greedy quantity rule:
+A candidate is the current plan with the routes of one or two ships changed (Screen.moves, Screen.pairs).
+For every candidate one GPU thread simulates all days, ships and port tanks with a greedy quantity rule:
 
   producer stay   lift what would otherwise overflow this day, then load each product in proportion
                   to the free tank room at the ship's next (up to 3) consumer calls, limited by
@@ -190,7 +190,7 @@ MAX_CHANGED = 2  # ships changed by one candidate (kernel layout)
 
 
 class Screen:
-    """Instance data on the device; evaluates batches of one-ship route changes of a base plan."""
+    """Instance data on the GPU; generates route moves of a plan and evaluates them in batches."""
 
     def __init__(self, dec: Decoder, k_neighbours: int | None, device: str = "cuda:0"):
         self.dec = dec
@@ -334,70 +334,45 @@ class Screen:
             rest = self._shift(rest, delta)
         return head + [(p, a, d)] + rest
 
-    def moves(self, calls, rng: np.random.Generator, limit: int | None = None, rich: bool = True) -> list[Move]:
-        """Every one-ship move of the plan (or a random sample of `limit`). Basic moves: remove a
-        call, truncate the route, insert a visit (minimum stay), change a call's port, stay +-1.
-        rich adds: insert a visit with 1-2 periods more than the minimum stay, insert a round trip
-        (a visit, then one of the other kind), delay a call by 1-2 periods, and put an idle ship to
-        work with a round trip from its start."""
-        inst, out = self.inst, []
-        P = inst.ports
-
-        def add(v, kind, m):
-            if m:
-                out.append((v, kind, m))
-
+    def moves(self, calls) -> list[Move]:
+        """Every one-ship move of the plan: remove a call; truncate the route after a call; insert a
+        visit (minimum stay, or 1-2 periods longer) or a round trip (a visit, then one of the other
+        kind) after a call; change a call's port (same kind); stay one period longer or shorter;
+        delay a call by 1-2 periods; put an idle ship to work with a round trip from its start."""
+        P, out = self.inst.ports, []
         for v, C in enumerate(calls):
             if not C:
-                if rich:
-                    ship = inst.ships[v]
-                    p0 = inst.port_index[ship.start_port]
-                    a0 = ship.start_period
-                    start = [(p0, a0, min(a0 + P[p0].min_stay - 1, self.T))]
-                    for m in self._round_trips(v, start, 0):
-                        add(v, "activate", m)
+                ship = self.inst.ships[v]
+                p0, a0 = self.inst.port_index[ship.start_port], ship.start_period
+                start = [(p0, a0, min(a0 + P[p0].min_stay - 1, self.T))]
+                out += [(v, "activate", m) for m in self._round_trips(v, start, 0)]
                 continue
             n = len(C)
-            for i in range(1, n):
-                add(v, "remove", C[:i] + C[i + 1:])
-            for i in range(n - 1):
-                add(v, "truncate", C[:i + 1])
-            for i in range(n):
-                pi, _, di = C[i]
+            out += [(v, "remove", C[:i] + C[i + 1:]) for i in range(1, n)]
+            out += [(v, "truncate", C[:i + 1]) for i in range(n - 1)]
+            for i, (pi, _, di) in enumerate(C):
                 for p in self.nb[pi]:
                     if not P[p].tanks or (i + 1 < n and p == C[i + 1][0]):
                         continue
-                    extra = range(0, 3) if rich else range(0, 1)
-                    for e in extra:
-                        length = P[p].min_stay + e
-                        if length > P[p].max_stay:
-                            break
-                        add(v, "insert", self._place(v, C[:i + 1], p, di + self._tt(v, pi, p), length, C[i + 1:]))
-                if rich:
-                    for m in self._round_trips(v, C, i):
-                        add(v, "round_trip", m)
+                    for length in range(P[p].min_stay, min(P[p].min_stay + 2, P[p].max_stay) + 1):
+                        out.append((v, "insert", self._place(v, C[:i + 1], p, di + self._tt(v, pi, p), length, C[i + 1:])))
+                out += [(v, "round_trip", m) for m in self._round_trips(v, C, i)]
             for i in range(1, n):
                 pp, _, dp = C[i - 1]
-                kind = P[C[i][0]].kind
                 for p in self.nb[pp]:
-                    if p == C[i][0] or P[p].kind != kind or (i + 1 < n and p == C[i + 1][0]):
+                    if p == C[i][0] or P[p].kind != P[C[i][0]].kind or (i + 1 < n and p == C[i + 1][0]):
                         continue
                     length = min(max(C[i][2] - C[i][1] + 1, P[p].min_stay), P[p].max_stay)
-                    add(v, "swap_port", self._place(v, C[:i], p, max(C[i][1], dp + self._tt(v, pp, p)), length, C[i + 1:]))
-            for i in range(n):
-                p, a, d = C[i]
-                for delta in (1, -1):
-                    if delta < 0 and d - a + 1 <= 1:
-                        continue
-                    add(v, "stay+" if delta > 0 else "stay-", self._place(v, C[:i], p, a, d - a + 1 + delta, C[i + 1:]))
-                if rich and i > 0:
-                    for delay in (1, 2):
-                        add(v, "delay", self._place(v, C[:i], p, a + delay, d - a + 1, C[i + 1:]))
-        moves = [Move.one(v, k, m) for v, k, m in out if self._ok(v, m)]
-        moves = list(dict.fromkeys(moves))  # the same new route from different moves: once
-        if limit is not None and len(moves) > limit:
-            moves = [moves[i] for i in rng.choice(len(moves), limit, replace=False)]
-        return moves
+                    a = max(C[i][1], dp + self._tt(v, pp, p))
+                    out.append((v, "swap_port", self._place(v, C[:i], p, a, length, C[i + 1:])))
+            for i, (p, a, d) in enumerate(C):
+                out.append((v, "stay+", self._place(v, C[:i], p, a, d - a + 2, C[i + 1:])))
+                if d > a:
+                    out.append((v, "stay-", self._place(v, C[:i], p, a, d - a, C[i + 1:])))
+                if i > 0:
+                    out += [(v, "delay", self._place(v, C[:i], p, a + k, d - a + 1, C[i + 1:])) for k in (1, 2)]
+        moves = [Move.one(v, kind, m) for v, kind, m in out if m and self._ok(v, m)]
+        return list(dict.fromkeys(moves))  # the same new route from different moves: once
 
     def _round_trips(self, v, C, i):
         """C with a visit to p1 and then to p2 of the other kind inserted after call i."""

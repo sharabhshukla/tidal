@@ -34,7 +34,7 @@ class Params:
     segment: int = 10
     scores: tuple[float, float, float, float] = (10.0, 5.0, 2.0, 0.5)  # best, better, accepted, rejected
     temp0: float = 0.002  # SA start temperature as a fraction of |profit|
-    local_search: bool = True  # GPU-screened one-ship moves (fastls.py) on every new current plan
+    local_search: bool = True  # GPU-screened moves (fastls.py) on every new current plan
 
 
 @dataclass
@@ -45,7 +45,6 @@ class Stats:
     op_calls: dict = field(default_factory=dict)
     op_gains: dict = field(default_factory=dict)
     ls_steps: int = 0
-    ls_seconds: float = 0.0
 
 
 def run(dec: Decoder, sol0: Solution, p: Params, *, seed: int, threads: int | None, deadline: float, on_best=None, on_accept=None, log=print) -> tuple[Solution, Stats]:
@@ -64,21 +63,21 @@ def run(dec: Decoder, sol0: Solution, p: Params, *, seed: int, threads: int | No
         from mirp_alns.solve import K_NEIGHBOURS
         from mirp_alns.warpsim import Screen
         scr = Screen(dec, K_NEIGHBOURS)
+
+    def report(sol):  # live progress from inside the local search
+        if on_best and sol.profit > best.profit + 1e-6:
+            on_best(sol)
+
     while st.iterations < p.max_iterations:
-        if scr is not None and ls_done is not cur:
-            new, ls = local_search(dec, scr, cur, deadline=deadline, threads=threads, rng=rng, log=log,
-                                   on_best=(lambda s: on_best(s) if on_best and s.profit > best.profit + 1e-6 else None))
-            st.ls_steps += ls["steps"]
-            st.ls_seconds += ls["screen_s"] + ls["lp_s"]
+        if scr is not None and ls_done is not cur:  # local search on every new current plan
+            new, steps = local_search(dec, scr, cur, deadline=deadline, threads=threads, on_best=report, log=log)
+            st.ls_steps += steps
             if new.profit > cur.profit + 1e-6:
                 st.op_gains["local_search"] = st.op_gains.get("local_search", 0.0) + new.profit - cur.profit
                 cur = new
                 if cur.profit > best.profit + 1e-6:
-                    best = cur
+                    best, since_best = cur, 0
                     st.improvements += 1
-                    since_best = 0
-                    if on_best:
-                        on_best(best)
             ls_done = cur
         left = deadline - time.perf_counter()
         if left < 1.0:

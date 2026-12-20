@@ -4,8 +4,10 @@ FastAPI service around `mirp_alns.solve`. The solver produces a near-optimal sch
 multi-product maritime inventory routing instance within a time limit. The pipeline is:
 
 1. a full-horizon producer-to-consumer shuttle start;
-2. ALNS with time-restricted cuOpt sub-MIPs;
-3. an exact LP for the quantities.
+2. a local search that screens ~10,000 route changes per step on the GPU (NVIDIA Warp) and confirms
+   the best with the exact LP;
+3. ALNS with time-restricted cuOpt sub-MIPs, to leave local optima;
+4. an exact LP for the quantities (cuOpt PDLP + crossover).
 
 Every schedule the API returns has passed the frozen verifier (`mirp_alns/verify.py`).
 
@@ -71,10 +73,15 @@ These are single-run results on an RTX 500 Ada laptop GPU (4 GB):
 
 | size | 60 s | 180 s | 300 s |
 |---|---|---|---|
-| 30 days, 45 ships, 45 ports (g01) | 67,771 | 67,967 | 68,387 |
-| 30 days, 55 ships, 55 ports (g02) | – | 171,447 | 171,647 |
+| 30 days, 45 ships, 45 ports (g01) | 84,371 | 89,677 | 89,827 |
+| 30 days, 55 ships, 55 ports (g02) | 192,280 | 192,330 | 192,330 |
+| mirp-cuda 30-day example (25 ships, 15 ports, sea routes) | not measured¹ | 79.30M | 79.33M |
 
-A feasible plan exists within about 5–10 s, and most of the gain arrives within 60–180 s. Default
+¹ The start search gets 20% of the time limit (at most 60 s); in the 300 s run the first plan came
+at 63 s. A 60 s limit leaves the start 12 s, which may not be enough on this instance.
+
+A feasible plan exists within about 5–10 s on the family instances (about 60 s on the mirp-cuda
+example, where cuOpt must find the start), and 180 s gets within 0.2% of the 300 s result. Default
 cuOpt on the full MIP finds no solution at these sizes.
 
 ## Configuration
@@ -142,7 +149,8 @@ runtime: they must stay off on newer drivers. To force a choice, set `MIRP_CUDA_
 **Caveats on Cloud Run:**
 
 - **Cold starts.** A cold start pulls a multi-GB image and loads CUDA, which takes tens of seconds
-  to minutes. The first solve after a cold start also pays cuOpt's initialisation (a few seconds).
+  to minutes. The first solve after a cold start also pays cuOpt's initialisation and the compilation of
+  the Warp kernel (a few seconds each).
 - **Scale to zero can lose jobs.** With `min-instances 0`, an instance whose only activity is a
   background job can be shut down after the idle period, and the job is lost. Keep polling
   `GET /jobs/{id}` while it runs, use `POST /solve`, or set `MIN_INSTANCES=1`.

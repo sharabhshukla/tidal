@@ -25,7 +25,6 @@ import numpy as np
 from mirp_alns.instance import Instance, Ship
 
 IDLE, START, PASS, OPERATE, WAIT, TRAVEL, TERMINATE = range(7)
-KIND_NAMES = ("idle", "start", "pass", "operate", "wait", "travel", "terminate")
 
 
 @dataclass

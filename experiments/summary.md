@@ -24,3 +24,7 @@ Validation candidate: 005 (user chose 1 candidate x 5 seeds).
 | 013 | stall stop via chunked sub-MIPs | f01 gain/s 6.1 vs 39.5 | rejected | cuOpt has no stall stop; improvements arrive at 3-7 s |
 | 014 | Warp-screened local search + concurrent exact LPs | family 165,251 @300 s; mirp-cuda 78.75M | +12.3% family, +5.6% mirp-cuda; held-out +9-22% | stacked PDLP 3-7x but crossover not block-wise |
 | 015 | 10k replicas (pairs) + diverse decode list; operators relocate/exchange/two_opt/reshuttle (off) | mirp-cuda mean of 3 seeds 78.90M @300 s | +0.6% vs 10k only; operators -0.3% | starts vary 70.0-74.8M |
+
+Code that only these experiments used (benchmark scripts in `mirp_alns/bench/`, the `--parallel`
+portfolio, the block-diagonal LP ranker, the `warpmoves.py` operators) was removed when
+`exp/warp-alns` became `main`; it is in git history at commit 8089d30.

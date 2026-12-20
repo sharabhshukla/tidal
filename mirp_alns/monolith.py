@@ -25,7 +25,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from mirp_alns.instance import Instance
-from mirp_alns.lp import Builder, Result, solve_cuopt
+from mirp_alns.lp import Builder
 from mirp_alns.network import OPERATE, TRAVEL, WAIT, ShipNetwork, build_network
 
 INF = float("inf")
@@ -41,7 +41,6 @@ class Monolith:
     g: dict  # (p, k, t) -> var (production or sales)
     load: dict  # (v, k, t) -> var
     inv: dict  # (p, k, t) -> var
-    inv_row: dict  # (p, k, t) -> inventory balance row
 
 
 def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
@@ -50,7 +49,7 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
     arc_mask = arc_mask or {}
     T = inst.horizon
     b = Builder()
-    xs, q, rate, loads, invs, inv_rows = [], {}, {}, {}, {}, {}
+    xs, q, rate, loads, invs = [], {}, {}, {}, {}
     port_q: dict[tuple[int, str, int], list[int]] = {}
 
     for v, (ship, net) in enumerate(zip(inst.ships, nets)):
@@ -111,9 +110,9 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
                 if prev is not None:
                     items.append((prev, -1.0))
                 rhs = tank.initial if t == 1 else 0.0
-                inv_rows[p, k, t] = b.row(items, rhs, rhs)
+                b.row(items, rhs, rhs)
                 prev = inv
-    return Monolith(inst, nets, b, xs, q, rate, loads, invs, inv_rows)
+    return Monolith(inst, nets, b, xs, q, rate, loads, invs)
 
 
 def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
@@ -149,12 +148,4 @@ def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
     return dict(instance=inst.name, ships=ships, port_rates=ports)
 
 
-def solve_monolith(inst: Instance, *, time_limit: float, seed: int = 0, threads: int | None = None,
-                   log: bool = False, **kw) -> tuple[Result, dict | None, Monolith]:
-    m = build_monolith(inst)
-    res = solve_cuopt(m.b, time_limit=time_limit, seed=seed, threads=threads, log=log, **kw)
-    sched = extract_schedule(m, res.x) if res.x is not None else None
-    return res, sched, m
-
-
-__all__ = ["Monolith", "build_monolith", "extract_schedule", "solve_monolith", "TRAVEL", "WAIT"]
+__all__ = ["Monolith", "build_monolith", "extract_schedule", "TRAVEL", "WAIT"]

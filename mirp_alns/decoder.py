@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from mirp_alns.instance import Instance
-from mirp_alns.lp import solve_cuopt, solve_lp_blocks, solve_lps
+from mirp_alns.lp import solve_lps
 from mirp_alns.monolith import Monolith, build_monolith, extract_schedule
 from mirp_alns.network import build_network
 from mirp_alns.routes import NetIndex, decoder_mask
@@ -29,7 +29,6 @@ class Solution:
     routes: list[np.ndarray]
     profit: float
     schedule: dict
-    duals: dict | None = None  # (p, k, t) -> inventory balance dual (LP, minimisation sign)
 
     def key(self) -> tuple:
         return tuple(tuple(int(a) for a in r) for r in self.routes)
@@ -82,8 +81,6 @@ class Decoder:
         self.calls = 0
         self.seconds = 0.0
         self._cache: dict[tuple, Solution] = {}
-        self.block_calls = 0
-        self.block_seconds = 0.0
 
     def model(self, routes: list[np.ndarray]) -> Monolith:
         masks = {v: decoder_mask(self.ix[v], r) for v, r in enumerate(routes)}
@@ -92,50 +89,26 @@ class Decoder:
     def decode(self, routes: list[np.ndarray], threads: int | None = None) -> Solution | None:
         return self.decode_many([routes], threads=threads)[0]
 
-    def decode_many(self, routes_list: list[list[np.ndarray]], threads: int | None = None,
-                    workers: int = LP_WORKERS) -> list[Solution | None]:
-        """Decode several plans; their LPs are solved concurrently (small PDLP solves are latency
-        bound, so 8 at once give ~2.5x the throughput of one at a time, exp 014)."""
+    def decode_many(self, routes_list: list[list[np.ndarray]], threads: int | None = None) -> list[Solution | None]:
+        """Decode several plans; their LPs are solved concurrently (lp.solve_lps)."""
         keys = [tuple(tuple(int(a) for a in r) for r in routes) for routes in routes_list]
         out: list[Solution | None] = [self._cache.get(k) for k in keys]
         todo = [i for i, hit in enumerate(out) if hit is None]
         if not todo:
             return out
         models = [self.model(routes_list[i]) for i in todo]
-        if len(models) == 1:
-            results = [solve_cuopt(models[0].b, time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA,
-                                   want_duals=True, threads=threads)]
-        else:
-            results = solve_lps([m.b for m in models], time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA,
-                                threads=threads, want_duals=True, workers=workers)
+        results = solve_lps([m.b for m in models], time_limit=LP_TIME_LIMIT, method=LP_METHOD, extra=LP_EXTRA,
+                            threads=threads, workers=LP_WORKERS)
         for i, m, res in zip(todo, models, results):
             self.calls += 1
-            self.seconds += res.seconds / max(1, min(workers, len(models)))  # wall-clock share
-            out[i] = self._finish(routes_list[i], keys[i], m, res)
+            self.seconds += res.seconds / min(LP_WORKERS, len(models))  # share of the wall-clock time
+            if res.x is None or "Optimal" not in res.status:
+                continue  # infeasible routes
+            if len(self._cache) > 5000:
+                self._cache.clear()
+            out[i] = self._cache[keys[i]] = self._solution(routes_list[i], m, res.x)
         return out
 
-    def estimate_many(self, routes_list: list[list[np.ndarray]], threads: int | None = None) -> list[float | None] | None:
-        """Approximate profits of several plans from ONE block-diagonal PDLP solve without crossover
-        (about 1e-5 relative, exp 014): good for ranking, not for accepting (not vertex-exact).
-        None if the stacked LP failed as a whole (e.g. one plan infeasible)."""
-        models = [self.model(r) for r in routes_list]
-        results = solve_lp_blocks([m.b for m in models], time_limit=LP_TIME_LIMIT, method=LP_METHOD, threads=threads)
-        self.block_calls += 1
-        self.block_seconds += results[0].seconds if results else 0.0
-        if not results or results[0].x is None:
-            return None
-        return [schedule_profit(self.inst, clean_schedule(extract_schedule(m, r.x, tol=1e-4)))
-                for m, r in zip(models, results)]
-
-    def _finish(self, routes, key, m: Monolith, res) -> Solution | None:
-        if res.x is None or "Optimal" not in res.status:
-            return None
-        sched = clean_schedule(extract_schedule(m, res.x, tol=QTY_EPS))
-        duals = None
-        if res.duals is not None and len(res.duals) == len(m.b.rlo):
-            duals = {key_: float(res.duals[r]) for key_, r in m.inv_row.items()}
-        sol = Solution([np.asarray(r) for r in routes], schedule_profit(self.inst, sched), sched, duals)
-        if len(self._cache) > 5000:
-            self._cache.clear()
-        self._cache[key] = sol
-        return sol
+    def _solution(self, routes, m: Monolith, x: np.ndarray) -> Solution:
+        sched = clean_schedule(extract_schedule(m, x, tol=QTY_EPS))
+        return Solution([np.asarray(r) for r in routes], schedule_profit(self.inst, sched), sched)

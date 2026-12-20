@@ -3,7 +3,8 @@
 This project plans tanker routes and cargo for multi-product maritime inventory routing: which ship
 visits which port when, and what it loads and discharges, so that profit is as high as possible
 while every tank stays within its bounds. The solver finds a near-optimal, verified plan within a
-time limit (typically 3–5 minutes) and can be called as a REST API.
+time limit (typically 3 minutes) and can be called as a REST API. It combines an ALNS with cuOpt
+sub-MIPs and a local search that screens ~10,000 route changes per step on the GPU (NVIDIA Warp).
 
 | folder | what |
 |---|---|
