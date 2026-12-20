@@ -1,5 +1,5 @@
 """Request and response models. The instance and schedule formats are the solver's JSON formats
-(examples in instances/); they are typed here so the OpenAPI docs show them."""
+(example in instances/); they are typed here so the OpenAPI docs show them."""
 
 from __future__ import annotations
 

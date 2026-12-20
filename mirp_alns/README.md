@@ -56,4 +56,4 @@ Ship networks are time-space graphs with stay nodes (port, period, k-th period o
 Instances may carry an explicit `distance_nm` matrix (`{from: {to: nm}}`), which replaces Euclidean
 distances. Check them with `python -m mirp_alns.verify_sea`; `verify.py` only knows Euclidean distances.
 
-Benchmark instances are in `instances/` at the repo root.
+The example problem is in `instances/` at the repo root.

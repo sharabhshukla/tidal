@@ -53,22 +53,14 @@ The model, the algorithm and the results are documented in
 
 ## Results
 
-Profit of the verified plan on 30-day problems, one run each, on a 4 GB laptop GPU:
-
-| problem | vessels × ports | cuOpt, full model | Tidal, 60 s | Tidal, 180 s | Tidal, 300 s |
-|---|---|---|---|---|---|
-| f01 | 50 × 50 | – | 154,407 | 160,117 | **160,167** |
-| f02 | 40 × 40 | – | 91,268 | 99,030 | **99,755** |
-| f03 | 60 × 60 | – | 246,075 | 256,246 | **256,246** |
-| g01 (held out) | 45 × 45 | no plan | 88,216 | 90,962 | **91,806** |
-| g02 (held out) | 55 × 55 | – | 192,979 | 193,079 | **193,079** |
-
-On a global network with real sea-route distances (25 vessels, 15 ports, 5 products) Tidal reaches
-80.3M in 5 minutes (mean of 3 runs, 79.9–80.8M). That is 0.5% below a column-generation solution
-(80.7M in 228 s) and about 3% below the proven upper bound (83.0M).
+The example problem, `instances/25_ships_30_days.json`, is a global network over 30 days: 25 vessels,
+15 ports, 5 products and sea-route distances. On a 4 GB laptop GPU Tidal's verified plan reaches
+80.1M profit in 3 minutes and 80.3M in 5 minutes (mean of 3 runs, 79.9–80.8M). That is 0.5% below a
+column-generation solution (80.7M in 228 s) and about 3% below the proven upper bound (83.0M).
+cuOpt on the full model finds no plan at this size on the same GPU.
 
 On Cloud Run (NVIDIA L4) a solve takes roughly twice as long as on the laptop to reach the same
-profit (measured on g01 with an earlier version).
+profit (measured with an earlier version).
 
 ## Deploy on Google Cloud Run
 
@@ -96,7 +88,7 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/health"
 
 # submit a 3-minute solve, then poll it
 curl -X POST "$URL/jobs" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-     -d "{\"instance\": $(cat instances/family/heldout/g01_p9c36_s45_k3_30d.json), \"time_limit\": 180}"
+     -d "{\"instance\": $(cat instances/25_ships_30_days.json), \"time_limit\": 180}"
 curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>"          # status and best profit so far
 curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>/result"   # verified schedule
 ```
@@ -194,7 +186,7 @@ A problem is one JSON document:
 - **horizon** in days and the list of **products**.
 
 Sea distances can be given explicitly (`distance_nm`) or derived from coordinates. The
-example files in `instances/` show every field.
+example in `instances/` shows every field.
 
 ## Development
 
@@ -203,9 +195,9 @@ Requires an NVIDIA GPU with a CUDA 13 driver, and [uv](https://docs.astral.sh/uv
 ```bash
 git clone https://github.com/sharabhshukla/tidal && cd tidal
 uv sync
-uv run python -m mirp_alns.solve instances/family/heldout/g01_p9c36_s45_k3_30d.json \
+uv run python -m mirp_alns.solve instances/25_ships_30_days.json \
     --time-limit 180 --out schedule.json
-uv run python mirp_alns/verify.py instances/family/heldout/g01_p9c36_s45_k3_30d.json schedule.json
+uv run python -m mirp_alns.verify_sea instances/25_ships_30_days.json schedule.json
 uv run uvicorn api.main:app --port 8000      # the REST API, with docs at /docs
 uv run pytest api/tests -q                   # API tests: real solves on the GPU, about 35 s
 ```
@@ -213,7 +205,7 @@ uv run pytest api/tests -q                   # API tests: real solves on the GPU
 | path | contents |
 |---|---|
 | `mirp_alns/` | solver and feasibility checker ([details](mirp_alns/README.md)) |
-| `instances/` | benchmark problems: the 30-day family, mirp-cuda 30 days, early small sets |
+| `instances/` | example problem: 25 vessels, 15 ports, 5 products, 30 days |
 | `api/` | REST API: job queue, live progress, verified results |
 | `Dockerfile` | container image |
 | `REPORT.md` | model, algorithm, results and known limitations |

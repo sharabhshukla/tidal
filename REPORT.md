@@ -28,7 +28,8 @@ several products. It has one time-space network per ship, with stay nodes (port,
      150 on different ships.
    - The 24 best-ranked (each move in at most 2 of them) are decoded exactly, 8 LPs at a time, and
      the best improving one is taken. It runs on every new current plan until no ranked move
-     improves. On f01 the screen ranks moves like the LP (Spearman 0.72; 9 of its top 10 improve).
+     improves. On a 50-ship test problem the screen ranks moves like the LP (Spearman 0.72; 9 of its
+     top 10 improve).
 3. **ALNS**, to leave local optima.
    - Destroy operators: random ships, time window, related ships, critical port, product
      shortfall. Each picks at least a 10-period window, sized to about 6,000 free binaries.
@@ -43,42 +44,24 @@ several products. It has one time-space network per ship, with stay nodes (port,
 
 ## Results
 
-All results are verified feasible, seed 0, one run each unless stated. "Default cuOpt" is the
-baseline: cuOpt on the full dense monolith with default settings.
-
-**30-day family** (40–60 ships and ports), RTX 500 Ada laptop GPU (4 GB):
-
-| instance | default cuOpt | ALNS without local search, 300 s | current: 60 s / 180 s / 300 s |
-|---|---|---|---|
-| f01 (50 ships, 50 ports) | – | 128,900 | 154,407 / 160,117 / **160,167** (+24.3%) |
-| f02 (40 ships, 40 ports) | – | 90,225 | 91,268 / 99,030 / **99,755** (+10.6%) |
-| f03 (60 ships, 60 ports) | – | 222,496 | 246,075 / 256,246 / **256,246** (+15.2%) |
-| g01, held-out (45 ships, 45 ports) | no solution | 68,387 | 88,216 / 90,962 / **91,806** (+34.2%) |
-| g02, held-out (55 ships, 55 ports) | not run | 171,647 | 192,979 / 193,079 / **193,079** (+12.5%) |
-
-The 180 s result is within 1% of the 300 s result on every family instance.
-
-**mirp-cuda 30-day global example** (25 ships, 15 ports, 5 products, sea-route distances), 300 s:
+All results are verified feasible. Example problem `instances/25_ships_30_days.json` (25 ships,
+15 ports, 5 products, 30 days, sea-route distances), RTX 500 Ada laptop GPU (4 GB), 300 s:
 
 | version | result |
 |---|---|
+| default cuOpt on the full model | no plan |
 | ALNS without local search | 74.60M |
 | local search, cuOpt start (first plan at about 63 s), seeds 0–2 | mean 78.90M (78.47–79.34M) |
 | current: min-conflicts start (first plan at 6–8 s, 75.46M), seeds 0–2 | mean **80.32M** (80.77 / 79.92 / 80.27M); mean 80.12M at 180 s |
-| mirp-cuda column generation | 80.71M in 228 s (bound 83.02M) |
+| column generation (reference) | 80.71M in 228 s (bound 83.02M) |
 
-**Older sets** (before the local search; not re-run):
+On 30-day test problems with 40–60 ships and ports, the local search raised the 300 s profit by
+11–34% over ALNS alone, and the 180 s result was within 1% of the 300 s result.
 
-| set | time | default cuOpt | ALNS |
-|---|---|---|---|
-| dev (7 × 30 d, 4–10 ships) | 120 s | 18,501 | **31,681** (+71%; 1 run) |
-| held-out ho01–04 (60/90 d, 8–12 ships) | 600 s | 39,789 / 24,778 / 44,511 / no solution | mean 52,544 over 5 seeds (before the slack fix) |
-| stress (180 d, 100 ships, 100 ports) | 1,800 s | cannot build | 338,161 (the all-idle plan earns 136,278) |
-
-**Gaps.** The LP relaxation of the monolith is essentially the same as cuOpt's branch-and-bound
-bound (dev01: 25,973 against 25,909; dev06: identical), and 1.3–2× the best profit found. The
-large gaps to cuOpt's bound therefore reflect a weak LP, not necessarily weak solutions. For 50
-ships and 50 ports, the dense LP (9.5M variables) did not converge on the 4 GB GPU.
+**Gaps.** The LP relaxation of the full model is essentially the same as cuOpt's branch-and-bound
+bound, and 1.3–2× the best profit found, so large gaps to cuOpt's bound reflect a weak LP, not
+necessarily weak solutions. For 50 ships and 50 ports, the dense LP (9.5M variables) did not
+converge on the 4 GB GPU.
 
 **What did not help:** running 4–8 searches at once with CUDA MPS (CPU and GPU
 saturate; 2 at once helped before the local search existed), stopping sub-MIPs when they stall
@@ -91,17 +74,15 @@ LPs as one block-diagonal LP (fast without crossover, but crossover is not block
 
 cuOpt 26.10's deterministic MIP mode drops warm starts and found no incumbent on these MIPs, so the
 solver runs in opportunistic mode (a decision taken with the user). The same seed can give different
-results; the local search's concurrent LP solves add to this. Seed spread is large on 90-day instances (ho04: 34.6k–63.4k).
+results; the local search's concurrent LP solves add to this.
 
 ## Known weaknesses
 
-- **Single runs.** Since the local search, results depend on which local optimum the search
-  reaches: per-instance results moved by up to ±8% between versions, and the mirp-cuda example
-  ranges 79.92–80.77M over 3 seeds (one run of the previous version reached 81.12M). Only the mirp-cuda example was checked with several seeds.
-- **Held-out ho01–04 and stress not re-validated** with the current code.
-- **mirp-cuda example: 0.5% below column generation** (mean 80.32M at 300 s against 80.71M in
+- **Few runs.** Results depend on which local optimum the search reaches: the example ranges
+  79.92–80.77M over 3 seeds (one run of the previous version reached 81.12M).
+- **0.5% below column generation** on the example (mean 80.32M at 300 s against 80.71M in
   228 s; one of three seeds beats it). Seeds wait in local optima for up to a minute or more until
-  ALNS finds a way out. The min-conflicts repair has only been tested on this instance.
-- **The screen's greedy quantities are pessimistic** (113k against the LP's 129k on f01): it ranks
+  ALNS finds a way out. The min-conflicts repair has only been tested on this problem.
+- **The screen's greedy quantities are pessimistic** (113k against the LP's 129k on a 50-ship test problem): it ranks
   moves well, but the exact LP is still needed for every accepted move.
 - **The API keeps jobs in memory.** Use one instance per GPU. It has no authentication.
