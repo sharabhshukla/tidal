@@ -61,7 +61,7 @@ The 180 s result is within 0.2% of the 300 s result on every family instance.
 |---|---|
 | ALNS without local search | 74.60M |
 | current, seed 0 | 74.65M at 63 s (cuOpt start), 78.63M at 90 s, 79.06M at 120 s, **79.33M** at 300 s |
-| current, seeds 0–2 (exp 015) | mean 78.90M (78.47–79.34M) |
+| current, seeds 0–2 | mean 78.90M (78.47–79.34M) |
 | mirp-cuda column generation | 80.71M in 228 s (bound 83.02M) |
 
 **Older sets** (before the local search; not re-run):
@@ -69,7 +69,7 @@ The 180 s result is within 0.2% of the 300 s result on every family instance.
 | set | time | default cuOpt | ALNS |
 |---|---|---|---|
 | dev (7 × 30 d, 4–10 ships) | 120 s | 18,501 | **31,681** (+71%; 1 run) |
-| held-out ho01–04 (60/90 d, 8–12 ships) | 600 s | 39,789 / 24,778 / 44,511 / no solution | mean 52,544 over 5 seeds (exp 005, before the slack fix) |
+| held-out ho01–04 (60/90 d, 8–12 ships) | 600 s | 39,789 / 24,778 / 44,511 / no solution | mean 52,544 over 5 seeds (before the slack fix) |
 | stress (180 d, 100 ships, 100 ports) | 1,800 s | cannot build | 338,161 (the all-idle plan earns 136,278) |
 
 **Gaps.** The LP relaxation of the monolith is essentially the same as cuOpt's branch-and-bound
@@ -77,7 +77,7 @@ bound (dev01: 25,973 against 25,909; dev06: identical), and 1.3–2× the best p
 large gaps to `bounds.json` therefore reflect a weak LP, not necessarily weak solutions. For 50
 ships and 50 ports, the dense LP (9.5M variables) did not converge on the 4 GB GPU.
 
-**What did not help** (experiments 011–015): running 4–8 searches at once with CUDA MPS (CPU and GPU
+**What did not help:** running 4–8 searches at once with CUDA MPS (CPU and GPU
 saturate; 2 at once helped before the local search existed), stopping sub-MIPs when they stall
 (cuOpt has no stall stop; restarting in chunks lost 85–97% of the gain), warm-starting PDLP from
 the previous plan's LP (no speed-up: small PDLP solves are latency bound), solving the candidate
@@ -95,16 +95,10 @@ results; the local search's concurrent LP solves add to this. Seed spread is lar
 - **Single runs.** Since the local search, results depend on which local optimum the search
   reaches: per-instance results moved by up to ±8% between versions, and the mirp-cuda example
   ranges 78.47–79.34M over 3 seeds. Only the mirp-cuda example was checked with several seeds.
-- **Held-out ho01–04 and stress not re-validated** with the current code (last validated in exp 005
-  and exp 007).
+- **Held-out ho01–04 and stress not re-validated** with the current code.
 - **mirp-cuda example: about 2% below its column-generation solution.** Mandatory production makes
   the idle and shuttle starts infeasible, so cuOpt spends 60 s finding a start (70.0–74.8M,
   depending on the run). A start that respects mandatory production is the obvious next step.
 - **The screen's greedy quantities are pessimistic** (113k against the LP's 129k on f01): it ranks
   moves well, but the exact LP is still needed for every accepted move.
 - **The API keeps jobs in memory.** Use one instance per GPU. It has no authentication.
-
-## Experiments
-
-`experiments/summary.md` lists every experiment. Each `experiments/NNN/notes.md` records the
-hypothesis, the change, the result and the decision.

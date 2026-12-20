@@ -86,7 +86,7 @@ def solve_cuopt(b: Builder, *, time_limit: float, seed: int = 0, threads: int | 
 def solve_lps(bs: list[Builder], *, time_limit: float, method: int | None = None, extra: dict | None = None,
               threads: int | None = None, workers: int = 8) -> list[Result]:
     """Several LPs at once, one cuOpt Solve per thread: small PDLP solves are launch-latency bound, so
-    they overlap well on the GPU (~2.5x the throughput of one at a time, exp 014)."""
+    they overlap well on the GPU (~2.5x the throughput of one at a time)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from cuopt.linear_programming import solver

@@ -47,7 +47,7 @@ flowchart LR
 3. **Large neighbourhood search** (ALNS). When no single change helps, a time window of the plan is
    freed and re-optimised as a small cuOpt MIP, warm-started from the current plan.
 
-The model, the algorithm, the results and every experiment behind them are documented in
+The model, the algorithm and the results are documented in
 [REPORT.md](REPORT.md).
 
 ## Results
@@ -211,7 +211,6 @@ uv run pytest api/tests -q                   # API tests: real solves on the GPU
 | `mirp_alns/` | solver, problem generator, verifier, evaluation harness and data sets |
 | `api/` | REST API: job queue, live progress, verified results |
 | `Dockerfile`, `docker/` | container image |
-| `experiments/` | research log: hypothesis, result and decision for each experiment |
 | `REPORT.md` | model, algorithm, results and known limitations |
 | `docs/` | mathematical model reference |
 

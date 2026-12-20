@@ -2,8 +2,8 @@
 
 A route fixes the ship's path *and* the periods in which it operates (operate
 vs pass arc at each stay). With every route fixed the monolith is a pure LP: quantities, ship loads, inventories, production and
-sales. It is solved on the GPU with cuOpt PDLP + crossover (vertex-exact, exp 012); decode_many
-solves several plans' LPs concurrently (exp 014).
+sales. It is solved on the GPU with cuOpt PDLP + crossover (vertex-exact); decode_many
+solves several plans' LPs concurrently.
 The returned profit is recomputed from the cleaned schedule with the same rules
 verify.py applies (operating cost only for periods that move cargo), so it is the
 number verify.py will report.
@@ -66,7 +66,7 @@ def clean_schedule(sched: dict) -> dict:
 
 # The decoder LP runs on the GPU: PDLP, then crossover to an exact vertex solution. Plain PDLP
 # (tolerance ~1e-4) gives plans the verifier rejects (handling limits exceeded by ~5e-4 kt); with
-# crossover every plan verified and profit matched or beat CPU dual simplex (exp 012).
+# crossover every plan verified and profit matched or beat CPU dual simplex.
 LP_METHOD = 1  # cuOpt: 0 concurrent, 1 PDLP, 2 dual simplex (CPU), 3 barrier
 LP_EXTRA = {"crossover": True}
 LP_TIME_LIMIT = 120.0
