@@ -81,7 +81,7 @@ class Instance:
         self.ship_index = {s.name: i for i, s in enumerate(self.ships)}
         n = len(self.ports)
         self.distance = [[0.0] * n for _ in range(n)]
-        given = self.raw.get("distance_nm") if self.raw else None
+        given = self.raw.get("distance_nm")
         for i, a in enumerate(self.ports):
             for j, b in enumerate(self.ports):
                 if i != j:
@@ -96,14 +96,6 @@ class Instance:
 
     def port(self, name: str) -> Port:
         return self.ports[self.port_index[name]]
-
-    @property
-    def producers(self) -> list[Port]:
-        return [p for p in self.ports if p.is_producer]
-
-    @property
-    def consumers(self) -> list[Port]:
-        return [p for p in self.ports if not p.is_producer]
 
 
 def instance_from_dict(d: dict) -> Instance:

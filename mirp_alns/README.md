@@ -85,8 +85,10 @@ Pipeline:
    start instead.
    - If the all-idle plan is infeasible (for example, mandatory production must be lifted), the
      shuttles are planned from an empty plan.
-   - If that plan is infeasible too, cuOpt solves the whole sparsified model for up to 60 s to find
-     a first plan (`init.from_monolith`).
+   - If that plan is infeasible too, min-conflicts repairs it on the GPU screen: the one-ship change
+     that leaves the least inventory violation, step by step (`fastls.min_conflicts`).
+   - If the repair fails, cuOpt solves the whole sparsified model for up to 60 s to find a first plan
+     (`init.from_monolith`).
 2. **Local search** (`fastls.py`, `warpsim.py`). Each step screens about 10,000 candidate route
    changes on the GPU with NVIDIA Warp, one thread per candidate simulating every day, ship and
    tank with a greedy quantity rule (~0.25 s). Candidates are every one-ship move of the plan
@@ -114,7 +116,7 @@ Ship networks are time-space graphs with stay nodes (port, period, k-th period o
 | `init.py` | warm start from a schedule; cuOpt whole-model fallback start |
 | `fastls.py` | local search: screen moves on the GPU, confirm the best with the exact LP |
 | `warpsim.py` | the GPU screen: route moves and their greedy inventory simulation (NVIDIA Warp) |
-| `alns.py`, `operators/` | ALNS loop, destroy and repair operators |
+| `alns.py`, `operators/` | ALNS loop, destroy operators (the repair is in `submip.py`) |
 | `submip.py` | time-restricted repair sub-MIP and plan stitching |
 | `decoder.py` | exact LP: quantities, rates and inventories for fixed routes; several plans at once |
 | `screen.py` | per-ship contribution, lost sales and shortfall statistics used by the operators |

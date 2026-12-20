@@ -21,16 +21,19 @@ the LP (decoder.py) before one is accepted.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 import warp as wp
 
-from mirp_alns.decoder import Decoder, Solution
+from mirp_alns.decoder import Decoder
 from mirp_alns.network import neighbours
 from mirp_alns.routes import calls_of, route_from_calls
 
 wp.config.quiet = True
+DEVICE = "cuda:0"
 LOOKAHEAD = 3  # next consumer calls whose tank room drives what a ship loads
+MAX_CHANGED = 2  # ships changed by one candidate (kernel layout)
 
 
 # --------------------------------------------------------------------------------------------- kernel
@@ -177,25 +180,25 @@ class Move:
     kind: str
     changes: tuple  # ((ship, new calls ((port, arrival, departure), ...)), ...): one or two ships
 
-    @staticmethod
-    def one(ship: int, kind: str, calls) -> "Move":
-        return Move(kind, ((ship, tuple(calls)),))
-
     @property
     def ships(self) -> tuple:
         return tuple(v for v, _ in self.changes)
 
 
-MAX_CHANGED = 2  # ships changed by one candidate (kernel layout)
+def _f64(a) -> wp.array:
+    return wp.array(np.ascontiguousarray(a, dtype=np.float64), dtype=wp.float64, device=DEVICE)
+
+
+def _i32(a) -> wp.array:
+    return wp.array(np.ascontiguousarray(a, dtype=np.int32), dtype=wp.int32, device=DEVICE)
 
 
 class Screen:
     """Instance data on the GPU; generates route moves of a plan and evaluates them in batches."""
 
-    def __init__(self, dec: Decoder, k_neighbours: int | None, device: str = "cuda:0"):
+    def __init__(self, dec: Decoder):
         self.dec = dec
         inst = self.inst = dec.inst
-        self.device = device
         self.T, self.V, self.P, self.K = inst.horizon, len(inst.ships), len(inst.ports), len(inst.products)
         kix = {k: i for i, k in enumerate(inst.products)}
         shape = (self.P, self.K)
@@ -210,19 +213,17 @@ class Screen:
         for v, s in enumerate(inst.ships):
             for k, q in s.initial_load.items():
                 load0[v, kix[k]] = q
-        f = lambda a: wp.array(np.ascontiguousarray(a, dtype=np.float64), dtype=wp.float64, device=device)
-        i32 = lambda a: wp.array(np.ascontiguousarray(a, dtype=np.int32), dtype=wp.int32, device=device)
         self.consts = dict(
-            has=i32(has), is_prod=i32([1 if p.is_producer else 0 for p in inst.ports]),
-            tmin=f(tmin), tmax=f(tmax), init=f(init), rmin=f(rmin), rmax=f(rmax), price=f(price),
-            cap=f([s.capacity for s in inst.ships]), hand=f([s.handling_per_period for s in inst.ships]),
-            opc=f([s.operating_cost for s in inst.ships]), load0=f(load0))
-        self.nb = neighbours(inst, k_neighbours)
+            has=_i32(has), is_prod=_i32([p.is_producer for p in inst.ports]),
+            tmin=_f64(tmin), tmax=_f64(tmax), init=_f64(init), rmin=_f64(rmin), rmax=_f64(rmax), price=_f64(price),
+            cap=_f64([s.capacity for s in inst.ships]), hand=_f64([s.handling_per_period for s in inst.ships]),
+            opc=_f64([s.operating_cost for s in inst.ships]), load0=_f64(load0))
+        self.nb = neighbours(inst, dec.k_neighbours)
         self._buf_n = 0
 
     # ---- plan encoding
-    def calls(self, sol: Solution) -> list[list[tuple[int, int, int]]]:
-        return [list(calls_of(self.inst, self.dec.nets[v], r)) for v, r in enumerate(sol.routes)]
+    def calls(self, routes) -> list[list[tuple[int, int, int]]]:
+        return [calls_of(self.inst, self.dec.nets[v], r) for v, r in enumerate(routes)]
 
     def ship_rows(self, calls) -> tuple[np.ndarray, np.ndarray]:
         """Per day: the port the ship operates at (-1 at sea/idle) and its next consumer calls."""
@@ -257,14 +258,14 @@ class Screen:
     def _buffers(self, n: int) -> None:
         if n <= self._buf_n:
             return
-        z = lambda *s: wp.zeros(s, dtype=wp.float64, device=self.device)
+        z = lambda *s: wp.zeros(s, dtype=wp.float64, device=DEVICE)
         self.inv, self.flow, self.lifted = z(n, self.P, self.K), z(n, self.P, self.K), z(n, self.P, self.K)
         self.load = z(n, self.V, self.K)
         self.out_profit, self.out_viol = z(n), z(n)
         self._buf_n = n
 
     def evaluate(self, base_calls, moves: list[Move]) -> tuple[np.ndarray, np.ndarray]:
-        """Estimated profit and violation (kt) of every move; base plan first if moves is empty."""
+        """Estimated profit and violation (kt) of every move; of the plan itself if `moves` is empty."""
         T, V = self.T, self.V
         n = max(1, len(moves))
         rows = [self.ship_rows(c) for c in base_calls]
@@ -274,23 +275,19 @@ class Screen:
         cand_op = np.full((n, MAX_CHANGED, T), -1, dtype=np.int32)
         cand_nd = np.full((n, MAX_CHANGED, T, LOOKAHEAD), -1, dtype=np.int32)
         base_cost = [self.route_cost(v, c) for v, c in enumerate(base_calls)]
-        total_cost = sum(base_cost)
-        cost = np.full(n, total_cost)
+        cost = np.full(n, sum(base_cost))
         rows_cache: dict = {}
         for i, m in enumerate(moves):
             for j, (v, calls) in enumerate(m.changes):
-                hit = rows_cache.get(calls)
-                if hit is None:
-                    hit = rows_cache[calls] = (*self.ship_rows(list(calls)), self.route_cost(v, list(calls)))
+                if calls not in rows_cache:
+                    rows_cache[calls] = (*self.ship_rows(calls), self.route_cost(v, calls))
                 cand_ship[i, j] = v
-                cand_op[i, j], cand_nd[i, j] = hit[0], hit[1]
-                cost[i] += hit[2] - base_cost[v]
+                cand_op[i, j], cand_nd[i, j], route_cost = rows_cache[calls]
+                cost[i] += route_cost - base_cost[v]
         self._buffers(n)
-        d = self.device
-        i32 = lambda a: wp.array(np.ascontiguousarray(a, dtype=np.int32), dtype=wp.int32, device=d)
-        wp.launch(_simulate, dim=n, device=d, inputs=[
+        wp.launch(_simulate, dim=n, device=DEVICE, inputs=[
             T, V, self.P, self.K, *self.consts.values(),
-            i32(base_op), i32(base_nd), i32(cand_ship), i32(cand_op), i32(cand_nd),
+            _i32(base_op), _i32(base_nd), _i32(cand_ship), _i32(cand_op), _i32(cand_nd),
             self.inv, self.load, self.flow, self.lifted, self.out_profit, self.out_viol])
         profit = self.out_profit.numpy()[:n] - cost
         return profit, self.out_viol.numpy()[:n].copy()
@@ -314,24 +311,16 @@ class Screen:
                     return False
         return True
 
-    def _shift(self, rest, delta):
-        out = []
-        for p, a, d in rest:
-            a, d = a + delta, d + delta
-            if a > self.T:
-                break
-            out.append((p, a, min(d, self.T)))
-        return out
-
     def _place(self, v, head, p, a, length, rest):
-        """head + visit (p from a, given length) + rest, rest delayed only as much as needed."""
-        d = min(a + length - 1, self.T)
-        if a > self.T:
+        """head + visit (p from a, given length) + rest, rest delayed only as much as needed (calls pushed
+        past the horizon are dropped); None if the visit itself starts after the horizon."""
+        T = self.T
+        if a > T:
             return None
-        head = list(head)
+        d = min(a + length - 1, T)
         if rest:
             delta = max(0, d + self._tt(v, p, rest[0][0]) - rest[0][1])
-            rest = self._shift(rest, delta)
+            rest = [(q, b + delta, min(e + delta, T)) for q, b, e in rest if b + delta <= T]
         return head + [(p, a, d)] + rest
 
     def moves(self, calls) -> list[Move]:
@@ -371,7 +360,7 @@ class Screen:
                     out.append((v, "stay-", self._place(v, C[:i], p, a, d - a, C[i + 1:])))
                 if i > 0:
                     out += [(v, "delay", self._place(v, C[:i], p, a + k, d - a + 1, C[i + 1:])) for k in (1, 2)]
-        moves = [Move.one(v, kind, m) for v, kind, m in out if m and self._ok(v, m)]
+        moves = [Move(kind, ((v, tuple(m)),)) for v, kind, m in out if m and self._ok(v, m)]
         return list(dict.fromkeys(moves))  # the same new route from different moves: once
 
     def _round_trips(self, v, C, i):
@@ -380,14 +369,14 @@ class Screen:
         pi, _, di = C[i]
         n = len(C)
         for p1 in self.nb[pi]:
-            if not P[p1].tanks or p1 == pi:
+            if not P[p1].tanks:
                 continue
             a1 = di + self._tt(v, pi, p1)
             d1 = a1 + P[p1].min_stay - 1
             if d1 >= self.T:
                 continue
             for p2 in self.nb[p1]:
-                if p2 == p1 or not P[p2].tanks or P[p2].kind == P[p1].kind or (i + 1 < n and p2 == C[i + 1][0]):
+                if not P[p2].tanks or P[p2].kind == P[p1].kind or (i + 1 < n and p2 == C[i + 1][0]):
                     continue
                 m = self._place(v, C[:i + 1] + [(p1, a1, d1)], p2, d1 + self._tt(v, p1, p2), P[p2].min_stay, C[i + 1:])
                 if m:
@@ -395,21 +384,16 @@ class Screen:
 
     @staticmethod
     def pairs(moves: list[Move], score: np.ndarray, top: int, limit: int) -> list[Move]:
-        """Two-ship candidates: the best-scored one-ship moves of `top` combined two at a time across
+        """Two-ship candidates: the `top` best-scored one-ship moves combined two at a time across
         different ships (at most `limit`, best score sums first)."""
-        order = [int(i) for i in np.argsort(-score) if len(moves[int(i)].changes) == 1][:top]
-        cand = []
-        for x in range(len(order)):
-            for y in range(x + 1, len(order)):
-                a, b = moves[order[x]], moves[order[y]]
-                if a.ships[0] != b.ships[0]:
-                    cand.append((score[order[x]] + score[order[y]], a, b))
+        cand = [(score[i] + score[j], moves[i], moves[j]) for i, j in combinations(np.argsort(-score)[:top], 2)
+                if moves[i].ships != moves[j].ships]
         cand.sort(key=lambda c: -c[0])
         return [Move(f"{a.kind}+{b.kind}", a.changes + b.changes) for _, a, b in cand[:limit]]
 
-    def routes_of(self, sol: Solution, move: Move):
-        """Network routes of a move (None if a ship network does not contain it)."""
-        routes = list(sol.routes)
+    def routes_of(self, routes, move: Move) -> list[np.ndarray] | None:
+        """`routes` with the move applied (None if a ship network does not contain it)."""
+        routes = list(routes)
         for v, calls in move.changes:
             names = [dict(port=self.inst.ports[p].name, arrival=a, departure=d) for p, a, d in calls]
             try:

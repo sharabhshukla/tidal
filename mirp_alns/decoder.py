@@ -1,10 +1,11 @@
 """Exact decoder: optimal quantities for fixed routes (Variation B master, routes fixed).
 
 A route fixes the ship's path *and* the periods in which it operates (operate
-vs pass arc at each stay). With every route fixed the monolith is a pure LP: quantities, ship loads, inventories, production and
-sales. It is solved on the GPU with cuOpt PDLP + crossover (vertex-exact); decode_many
-solves several plans' LPs concurrently.
-The returned profit is recomputed from the cleaned schedule with the same rules
+vs pass arc at each stay). With every route fixed the monolith is a pure LP:
+quantities, ship loads, inventories, production and sales. It is solved on the
+GPU with cuOpt PDLP + crossover (vertex-exact); decode_many solves several
+plans' LPs concurrently.
+The returned profit is recomputed from the schedule with the same rules
 verify.py applies (operating cost only for periods that move cargo), so it is the
 number verify.py will report.
 """
@@ -19,7 +20,7 @@ from mirp_alns.instance import Instance
 from mirp_alns.lp import solve_lps
 from mirp_alns.monolith import Monolith, build_monolith, extract_schedule
 from mirp_alns.network import build_network
-from mirp_alns.routes import NetIndex, decoder_mask
+from mirp_alns.routes import NetIndex
 
 QTY_EPS = 1e-7
 
@@ -29,9 +30,6 @@ class Solution:
     routes: list[np.ndarray]
     profit: float
     schedule: dict
-
-    def key(self) -> tuple:
-        return tuple(tuple(int(a) for a in r) for r in self.routes)
 
 
 def schedule_profit(inst: Instance, sched: dict) -> float:
@@ -57,13 +55,6 @@ def schedule_profit(inst: Instance, sched: dict) -> float:
     return profit
 
 
-def clean_schedule(sched: dict) -> dict:
-    for entry in sched["ships"]:
-        for call in entry["calls"]:
-            call["operations"] = [o for o in call["operations"] if o["quantity"] > QTY_EPS]
-    return sched
-
-
 # The decoder LP runs on the GPU: PDLP, then crossover to an exact vertex solution. Plain PDLP
 # (tolerance ~1e-4) gives plans the verifier rejects (handling limits exceeded by ~5e-4 kt); with
 # crossover every plan verified and profit matched or beat CPU dual simplex.
@@ -74,16 +65,20 @@ LP_WORKERS = 8  # LPs solved at once by decode_many
 
 
 class Decoder:
-    def __init__(self, inst: Instance, nets=None, k_neighbours: int | None = None):
+    def __init__(self, inst: Instance, k_neighbours: int | None = None):
         self.inst = inst
-        self.nets = nets or [build_network(inst, s, k_neighbours) for s in inst.ships]
+        self.k_neighbours = k_neighbours
+        self.nets = [build_network(inst, s, k_neighbours) for s in inst.ships]
         self.ix = [NetIndex(n, inst.horizon) for n in self.nets]
         self.calls = 0
         self.seconds = 0.0
         self._cache: dict[tuple, Solution] = {}
 
     def model(self, routes: list[np.ndarray]) -> Monolith:
-        masks = {v: decoder_mask(self.ix[v], r) for v, r in enumerate(routes)}
+        masks = {}
+        for v, route in enumerate(routes):
+            masks[v] = np.zeros(self.nets[v].n_arcs, dtype=bool)
+            masks[v][route] = True
         return build_monolith(self.inst, self.nets, arc_mask=masks, relax=True)
 
     def decode(self, routes: list[np.ndarray], threads: int | None = None) -> Solution | None:
@@ -110,5 +105,5 @@ class Decoder:
         return out
 
     def _solution(self, routes, m: Monolith, x: np.ndarray) -> Solution:
-        sched = clean_schedule(extract_schedule(m, x, tol=QTY_EPS))
-        return Solution([np.asarray(r) for r in routes], schedule_profit(self.inst, sched), sched)
+        sched = extract_schedule(m, x, tol=QTY_EPS)
+        return Solution(list(routes), schedule_profit(self.inst, sched), sched)

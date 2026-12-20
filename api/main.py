@@ -74,7 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/jobs", response_model=list[Job])
     async def list_jobs(status_filter: JobStatus | None = None, limit: int = 50) -> list[Job]:
         m = manager()
-        ids = [i for i in reversed(m.order) if status_filter is None or m.jobs[i].status == status_filter]
+        ids = [i for i in reversed(m.jobs) if status_filter is None or m.jobs[i].status == status_filter]
         return [m.view(m.jobs[i]) for i in ids[: max(1, min(limit, 500))]]
 
     @app.get("/jobs/{job_id}", response_model=Job)
@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/jobs/{job_id}/result", response_model=JobResult)
     async def read_result(job_id: str) -> JobResult:
         job = get_job(job_id)
-        if job.status != JobStatus.succeeded or job.result is None:
+        if job.status != JobStatus.succeeded:
             detail = f"job {job_id} is {job.status.value}" + (f": {job.error}" if job.error else "")
             raise HTTPException(status.HTTP_409_CONFLICT, detail)
         return job.result
@@ -111,7 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Clients need an HTTP timeout above the time limit; prefer /jobs for long or queued solves."""
         job = submit(req)
         await asyncio.shield(job.done.wait())
-        if job.status != JobStatus.succeeded or job.result is None:
+        if job.status != JobStatus.succeeded:
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
                                 f"job {job.id} {job.status.value}: {job.error}")
         return job.result

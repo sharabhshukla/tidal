@@ -12,7 +12,6 @@ import numpy as np
 from mirp_alns.screen import lost_sales, product_shortfall, ship_visits
 from mirp_alns.submip import Neighbourhood
 
-
 MIN_WINDOW = 10  # periods; shorter windows cannot fit a load-sail-discharge cycle
 
 
@@ -20,11 +19,9 @@ class Ctx:
     """Per-instance data the operators need (built once)."""
 
     def __init__(self, dec):
-        self.dec = dec
         self.inst = dec.inst
-        T = self.inst.horizon
         # free binaries per ship per period (average over the network)
-        self.arcs_per_period = np.array([n.n_arcs / T for n in dec.nets])
+        self.arcs_per_period = np.array([n.n_arcs / dec.inst.horizon for n in dec.nets])
 
 
 def _window(ctx: Ctx, rng, ships, size: float, centre: int | None = None) -> tuple[int, int]:
@@ -44,18 +41,16 @@ def _n_ships(ctx: Ctx, size: float, full_horizon: bool) -> int:
     return int(np.clip(round(size / per), 1, len(ctx.inst.ships)))
 
 
-def random_ships(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
-    k = _n_ships(ctx, size, True)
+def random_ships(ctx: Ctx, sol, rng, size: float, full_horizon: bool = True) -> Neighbourhood:
+    """Few random ships, over the whole horizon when it fits the size target."""
+    k = _n_ships(ctx, size, full_horizon)
     ships = tuple(sorted(rng.choice(len(ctx.inst.ships), size=k, replace=False).tolist()))
-    t1, t2 = _window(ctx, rng, ships, size)  # whole horizon when it fits the size target
-    return Neighbourhood(ships, t1, t2, "random_ships")
+    return Neighbourhood(ships, *_window(ctx, rng, ships, size))
 
 
 def time_window(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
-    k = _n_ships(ctx, size, False)
-    ships = tuple(sorted(rng.choice(len(ctx.inst.ships), size=k, replace=False).tolist()))
-    t1, t2 = _window(ctx, rng, ships, size)
-    return Neighbourhood(ships, t1, t2, "time_window")
+    """More random ships, over a shorter window."""
+    return random_ships(ctx, sol, rng, size, full_horizon=False)
 
 
 def related_ships(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
@@ -77,7 +72,7 @@ def related_ships(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     k = _n_ships(ctx, size, False) + 1
     ranked = sorted(range(len(inst.ships)), key=lambda v: (score(v), v))[:k]
     t1, t2 = _window(ctx, rng, ranked, size, centre=(t1 + t2) // 2)
-    return Neighbourhood(tuple(sorted(ranked)), t1, t2, "related_ships")
+    return Neighbourhood(tuple(sorted(ranked)), t1, t2)
 
 
 def critical_port(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
@@ -97,7 +92,7 @@ def critical_port(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     n = _n_ships(ctx, size, False)
     ships = sorted(range(len(inst.ships)), key=lambda v: (dist(v), v))[:n]
     t1, t2 = _window(ctx, rng, ships, size, centre=centre)
-    return Neighbourhood(tuple(sorted(ships)), t1, t2, "critical_port")
+    return Neighbourhood(tuple(sorted(ships)), t1, t2)
 
 
 def product_shortfall_op(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
@@ -112,7 +107,7 @@ def product_shortfall_op(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     n = _n_ships(ctx, size, False)
     ships = sorted(range(len(inst.ships)), key=lambda v: (carried[v], v))[:n]
     t1, t2 = _window(ctx, rng, ships, size)
-    return Neighbourhood(tuple(sorted(ships)), t1, t2, "product_shortfall")
+    return Neighbourhood(tuple(sorted(ships)), t1, t2)
 
 
 OPERATORS = {

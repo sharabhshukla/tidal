@@ -31,9 +31,10 @@ def _value(x):
 
 def convert(repo: Path, days: int) -> dict:
     sys.path.insert(0, str(repo))  # mirp-cuda's `src` package
-    spec = importlib.util.spec_from_file_location("bench", repo / "examples" / f"benchmark_{days}_days.py")
-    if spec is None or not (repo / "examples" / f"benchmark_{days}_days.py").exists():
-        spec = importlib.util.spec_from_file_location("bench", repo / "examples" / "benchmark_30_days.py")
+    path = repo / "examples" / f"benchmark_{days}_days.py"
+    if not path.exists():
+        path = repo / "examples" / "benchmark_30_days.py"
+    spec = importlib.util.spec_from_file_location("bench", path)
     bench = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bench)
     from src.utils.sea_routes import sea_distance_nm

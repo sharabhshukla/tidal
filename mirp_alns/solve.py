@@ -83,14 +83,13 @@ def main() -> None:
         if args.trace:
             _write(Path(args.trace), trace)
 
-    sol = from_schedule(dec, args.init) if args.init else None
+    sol = from_schedule(dec, json.loads(Path(args.init).read_text())) if args.init else None
     if sol is None:
-        idle = dec.decode([IDLE_ROUTE.copy() for _ in inst.ships], threads=args.threads)
+        idle = dec.decode([IDLE_ROUTE] * len(inst.ships), threads=args.threads)
         if idle is None:
             log("the all-idle plan is infeasible (e.g. mandatory production must be lifted): shuttles only")
         budget = min(MONOLITH_START_MAX, MONOLITH_START_SHARE * args.time_limit)  # per fallback
-        sol = shuttle.build(dec, idle, k_neighbours=K_NEIGHBOURS, threads=args.threads,
-                            repair_deadline=time.perf_counter() + budget, log=log)
+        sol = shuttle.build(dec, idle, threads=args.threads, repair_deadline=time.perf_counter() + budget, log=log)
         if sol is None:
             log(f"no feasible shuttle plan: cuOpt on the whole model for {budget:.0f}s to find a start")
             sol = from_monolith(dec, time_limit=budget, seed=args.seed, threads=args.threads)
@@ -103,7 +102,7 @@ def main() -> None:
     avg = dec.seconds / max(1, dec.calls)
     stitched = avg >= EXACT_DECODE_BELOW  # repairs skip the full-plan LP; polish the best plan once at the end
     reserve = POLISH_RESERVE * avg if stitched else 0.0
-    best, st = alns.run(dec, sol, alns.Params(), seed=args.seed, threads=args.threads, deadline=deadline - reserve,
+    best, st = alns.run(dec, sol, seed=args.seed, threads=args.threads, deadline=deadline - reserve,
                         on_best=on_best, on_accept=record, log=log)
     if stitched:
         polished = dec.decode(best.routes, threads=args.threads)
@@ -112,18 +111,16 @@ def main() -> None:
             best = polished
             on_best(best)
     log(f"done: profit {best.profit:.2f} iterations {st.iterations} improvements {st.improvements} "
-        f"deadline_hit {st.deadline_hit} local search steps {st.ls_steps} decoder calls {dec.calls} ({dec.seconds:.1f}s) gains {st.op_gains}")
+        f"deadline_hit {st.deadline_hit} local search steps {st.ls_steps} "
+        f"decoder calls {dec.calls} ({dec.seconds:.1f}s) gains {st.op_gains}")
 
     _write(Path(args.out), best.schedule)
-    if args.trace:
-        _write(Path(args.trace), trace)
     pool_path = Path(args.pool) if args.pool else Path(args.out).with_name("route_pool.json")
     _write(pool_path, [
         dict(ship=inst.ships[v].name, profit_of_solution=pf,
              calls=[dict(port=inst.ports[p].name, arrival=a, departure=d) for p, a, d in calls])
         for (v, calls), pf in sorted(pool.items(), key=lambda kv: (kv[0][0], -kv[1]))
     ])
-    sys.exit(0)
 
 
 if __name__ == "__main__":

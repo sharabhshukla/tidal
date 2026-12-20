@@ -26,7 +26,7 @@ import numpy as np
 
 from mirp_alns.instance import Instance
 from mirp_alns.lp import Builder
-from mirp_alns.network import OPERATE, TRAVEL, WAIT, ShipNetwork, build_network
+from mirp_alns.network import OPERATE, ShipNetwork, build_network
 
 INF = float("inf")
 
@@ -39,8 +39,17 @@ class Monolith:
     x: list[np.ndarray]  # per ship: variable index of each arc (-1 if masked out)
     q: dict  # (v, p, k, t) -> var
     g: dict  # (p, k, t) -> var (production or sales)
-    load: dict  # (v, k, t) -> var
-    inv: dict  # (p, k, t) -> var
+
+
+def add_flow_rows(b: Builder, net: ShipNetwork, keep: np.ndarray, xi: np.ndarray) -> None:
+    """Unit source-sink flow over the arcs `keep` (variables xi): one row per vertex they touch."""
+    coef: dict[int, list] = {}
+    for a in keep:
+        coef.setdefault(int(net.tail[a]), []).append((int(xi[a]), 1.0))
+        coef.setdefault(int(net.head[a]), []).append((int(xi[a]), -1.0))
+    for vertex, items in coef.items():
+        rhs = 1.0 if vertex == net.source else -1.0 if vertex == net.sink else 0.0
+        b.row(items, rhs, rhs)
 
 
 def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
@@ -49,7 +58,7 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
     arc_mask = arc_mask or {}
     T = inst.horizon
     b = Builder()
-    xs, q, rate, loads, invs = [], {}, {}, {}, {}
+    xs, q, rate = [], {}, {}
     port_q: dict[tuple[int, str, int], list[int]] = {}
 
     for v, (ship, net) in enumerate(zip(inst.ships, nets)):
@@ -58,14 +67,7 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
         keep = np.flatnonzero(mask)
         xi[keep] = b.vars(len(keep), 0.0, 1.0, net.cost[keep], integer=not relax)
         xs.append(xi)
-        # flow conservation, one row per vertex touched by a kept arc
-        coef: dict[int, list] = {}
-        for a in keep:
-            coef.setdefault(int(net.tail[a]), []).append((int(xi[a]), 1.0))
-            coef.setdefault(int(net.head[a]), []).append((int(xi[a]), -1.0))
-        for vertex, items in coef.items():
-            rhs = 1.0 if vertex == net.source else -1.0 if vertex == net.sink else 0.0
-            b.row(items, rhs, rhs)
+        add_flow_rows(b, net, keep, xi)
         # operate arcs grouped by (port, period)
         ops: dict[tuple[int, int], list[int]] = {}
         for a in keep:
@@ -87,7 +89,7 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
         load = {}
         for k in inst.products:
             for t in range(ship.start_period, T + 1):
-                load[k, t] = loads[v, k, t] = b.var(0.0, ship.capacity)
+                load[k, t] = b.var(0.0, ship.capacity)
             for t in range(ship.start_period, T + 1):
                 items = [(load[k, t], 1.0)] + [(j, -c) for j, c in load_terms.get((k, t), [])]
                 rhs = ship.initial_load.get(k, 0.0) if t == ship.start_period else 0.0
@@ -105,14 +107,13 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
                 inv = b.var(tank.tank_min, tank.tank_max)
                 r = b.var(tank.rate_min, tank.rate_max, tank.price if port.is_producer else -tank.price)
                 rate[p, k, t] = r
-                invs[p, k, t] = inv
                 items = [(inv, 1.0), (r, -sign)] + [(j, sign) for j in port_q.get((p, k, t), [])]
                 if prev is not None:
                     items.append((prev, -1.0))
                 rhs = tank.initial if t == 1 else 0.0
                 b.row(items, rhs, rhs)
                 prev = inv
-    return Monolith(inst, nets, b, xs, q, rate, loads, invs)
+    return Monolith(inst, nets, b, xs, q, rate)
 
 
 def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
@@ -123,12 +124,12 @@ def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
         val = np.zeros(net.n_arcs)
         on = m.x[v] >= 0
         val[on] = x[m.x[v][on]]
-        out = {}
+        out = {}  # vertex -> its used arc (the first one, if several)
         for a in np.flatnonzero(val > 0.5):
-            out.setdefault(int(net.tail[a]), []).append(int(a))
+            out.setdefault(int(net.tail[a]), int(a))
         calls, vertex = [], net.source
         while vertex != net.sink:
-            a = out[vertex][0]
+            a = out[vertex]
             s = int(net.state_of_arc[a])
             if s >= 0:
                 p, t, k = net.states[s]
@@ -146,6 +147,3 @@ def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
     for p, port in enumerate(inst.ports):
         ports[port.name] = {k: [float(x[m.g[p, k, t]]) for t in range(1, inst.horizon + 1)] for k in port.tanks}
     return dict(instance=inst.name, ships=ships, port_rates=ports)
-
-
-__all__ = ["Monolith", "build_monolith", "extract_schedule", "TRAVEL", "WAIT"]

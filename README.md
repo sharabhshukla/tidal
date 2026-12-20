@@ -39,7 +39,8 @@ flowchart LR
 ```
 
 1. **Initial plan.** Vessels shuttle between producers and consumers over the full horizon; cargo
-   quantities come from an exact linear program.
+   quantities come from an exact linear program. If the plan breaks inventory limits, a min-conflicts
+   search on the GPU repairs it.
 2. **GPU local search.** An [NVIDIA Warp](https://github.com/NVIDIA/warp) kernel simulates about
    10,000 candidate route changes in parallel, one GPU thread each, day by day for every vessel,
    port and product. The most promising are priced exactly with the
@@ -63,8 +64,11 @@ Profit of the verified plan on 30-day problems, one run each, on a 4 GB laptop G
 | g02 (held out) | 55 × 55 | – | 192,280 | 192,330 | **192,330** |
 
 On a global network with real sea-route distances (25 vessels, 15 ports, 5 products) Tidal reaches
-79.3M in 5 minutes, within 2% of a column-generation solution. On Cloud Run (NVIDIA L4) a solve
-takes roughly twice as long as on the laptop to reach the same profit: g01 reaches 83,550 in 120 s.
+80.6M in 5 minutes (mean of 3 runs, 80.0–81.1M), level with a column-generation solution (80.7M in
+228 s) and about 3% below the proven upper bound (83.0M).
+
+On Cloud Run (NVIDIA L4) a solve takes roughly twice as long as on the laptop to reach the same
+profit: g01 reaches 83,550 in 120 s.
 
 ## Deploy on Google Cloud Run
 

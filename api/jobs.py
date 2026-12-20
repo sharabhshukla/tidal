@@ -33,9 +33,8 @@ def _now() -> datetime:
 
 def verification_of(instance: dict, schedule: dict) -> Verification:
     rep = verify(instance, schedule)
-    details = {k: rep[k] for k in ("revenue", "costs", "ships_used", "n_errors", "profit_unchecked") if k in rep}
-    return Verification(feasible=bool(rep["feasible"]), profit=rep.get("profit"), errors=list(rep.get("errors", [])),
-                        details=details)
+    details = {k: rep[k] for k in ("revenue", "costs", "ships_used", "n_errors", "profit_unchecked")}
+    return Verification(feasible=rep["feasible"], profit=rep["profit"], errors=rep["errors"], details=details)
 
 
 def check_instance(instance: dict) -> None:
@@ -67,11 +66,9 @@ def check_instance(instance: dict) -> None:
 class JobState:
     id: str
     instance: dict
-    instance_name: str
     time_limit: float
     seed: int
     threads: int
-    has_init: bool
     dir: Path
     status: JobStatus = JobStatus.queued
     created_at: datetime = field(default_factory=_now)
@@ -95,8 +92,7 @@ class JobState:
 class JobManager:
     def __init__(self, settings: Settings):
         self.s = settings
-        self.jobs: dict[str, JobState] = {}
-        self.order: list[str] = []  # submission order, for queue positions and pruning
+        self.jobs: dict[str, JobState] = {}  # in submission order: queue positions and pruning rely on it
         self.slots = asyncio.Semaphore(settings.max_concurrent)
         settings.work_dir.mkdir(parents=True, exist_ok=True)
 
@@ -110,14 +106,14 @@ class JobManager:
         progress = job.progress()
         position = None
         if job.status == JobStatus.queued:
-            queued = [i for i in self.order if self.jobs[i].status == JobStatus.queued]
+            queued = [i for i, j in self.jobs.items() if j.status == JobStatus.queued]
             position = queued.index(job.id)
         elapsed = None
         if job.started_mono is not None:
             end = job.finished_at.timestamp() - job.started_at.timestamp() if job.finished_at else None
             elapsed = end if end is not None else time.monotonic() - job.started_mono
         best = job.result.profit if job.result else (progress[-1][1] if progress else None)
-        return Job(id=job.id, status=job.status, instance_name=job.instance_name, time_limit=job.time_limit,
+        return Job(id=job.id, status=job.status, instance_name=job.instance["name"], time_limit=job.time_limit,
                    seed=job.seed, created_at=job.created_at, started_at=job.started_at,
                    finished_at=job.finished_at, queue_position=position, elapsed=elapsed, best_profit=best,
                    progress=progress, error=job.error)
@@ -136,11 +132,9 @@ class JobManager:
         (jdir / "instance.json").write_text(json.dumps(instance))
         if req.initial_schedule is not None:
             (jdir / "init.json").write_text(req.initial_schedule.model_dump_json())
-        job = JobState(id=job_id, instance=instance, instance_name=req.instance.name, time_limit=time_limit,
-                       seed=req.seed, threads=req.threads or s.default_threads,
-                       has_init=req.initial_schedule is not None, dir=jdir)
+        job = JobState(id=job_id, instance=instance, time_limit=time_limit, seed=req.seed,
+                       threads=req.threads or s.default_threads, dir=jdir)
         self.jobs[job_id] = job
-        self.order.append(job_id)
         job.task = asyncio.create_task(self._run(job))
         self._prune()
         return job
@@ -148,10 +142,8 @@ class JobManager:
     async def cancel(self, job: JobState) -> None:
         if job.status in FINISHED:
             return
-        if job.process is not None and job.process.returncode is None:
-            self._kill(job.process)
-        if job.task is not None:
-            job.task.cancel()
+        self._kill(job)
+        job.task.cancel()
         self._finish(job, JobStatus.cancelled, "cancelled by request")
 
     async def shutdown(self) -> None:
@@ -166,8 +158,7 @@ class JobManager:
                     return
                 await self._solve(job)
         except asyncio.CancelledError:
-            if job.process is not None and job.process.returncode is None:
-                self._kill(job.process)
+            self._kill(job)
         except Exception as exc:  # the job fails, the server keeps running
             self._finish(job, JobStatus.failed, f"internal error: {exc!r}")
 
@@ -176,8 +167,9 @@ class JobManager:
                "--time-limit", f"{job.time_limit:g}", "--seed", str(job.seed), "--threads", str(job.threads),
                "--out", str(job.dir / "schedule.json"), "--trace", str(job.dir / "trace.json"),
                "--pool", str(job.dir / "route_pool.json")]
-        if job.has_init:
-            cmd += ["--init", str(job.dir / "init.json")]
+        init_path = job.dir / "init.json"
+        if init_path.exists():
+            cmd += ["--init", str(init_path)]
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(REPO_ROOT), os.environ.get("PYTHONPATH")]))}
         job.status, job.started_at, job.started_mono = JobStatus.running, _now(), time.monotonic()
         with open(job.dir / "solver.log", "wb") as log:
@@ -187,7 +179,7 @@ class JobManager:
             try:
                 await asyncio.wait_for(job.process.wait(), timeout=job.time_limit + self.s.kill_grace)
             except asyncio.TimeoutError:
-                self._kill(job.process)
+                self._kill(job)
                 await job.process.wait()
                 self._finish(job, JobStatus.failed, f"solver exceeded the time limit by {self.s.kill_grace:g}s and was killed")
                 return
@@ -215,15 +207,16 @@ class JobManager:
         job.done.set()
 
     @staticmethod
-    def _kill(proc: asyncio.subprocess.Process) -> None:
+    def _kill(job: JobState) -> None:
+        if job.process is None or job.process.returncode is not None:
+            return
         try:
-            os.killpg(proc.pid, signal.SIGKILL)  # the solver and anything it started
+            os.killpg(job.process.pid, signal.SIGKILL)  # the solver and anything it started
         except ProcessLookupError:
             pass
 
     def _prune(self) -> None:
-        finished = [i for i in self.order if self.jobs[i].status in FINISHED]
+        finished = [i for i, j in self.jobs.items() if j.status in FINISHED]
         for job_id in finished[: max(0, len(finished) - self.s.max_jobs_kept)]:
             job = self.jobs.pop(job_id)
-            self.order.remove(job_id)
             shutil.rmtree(job.dir, ignore_errors=True)

@@ -16,7 +16,10 @@ several products. It has one time-space network per ship, with stay nodes (port,
 
 1. **Start.** Full-horizon producer→consumer shuttles, with quantities from the exact LP. There are
    two fallbacks: shuttles from an empty plan when the all-idle plan is infeasible, then cuOpt on
-   the whole sparsified model (at most 60 s).
+   the whole sparsified model (at most 60 s). An infeasible shuttle plan is first repaired by
+   **min-conflicts** (after Minton et al.; `fastls.min_conflicts`): the GPU screen scores every
+   one-ship change, the one leaving the least inventory violation is taken, plans are never
+   revisited, and the exact LP checks feasibility every 10 steps.
 2. **Local search on the GPU** (`fastls.py`, `warpsim.py`).
    - Each step screens about 10,000 candidates with an NVIDIA Warp kernel: one GPU thread per
      candidate simulates every day, ship and tank with a greedy quantity rule (~0.25 s per step).
@@ -60,8 +63,8 @@ The 180 s result is within 0.2% of the 300 s result on every family instance.
 | version | result |
 |---|---|
 | ALNS without local search | 74.60M |
-| current, seed 0 | 74.65M at 63 s (cuOpt start), 78.63M at 90 s, 79.06M at 120 s, **79.33M** at 300 s |
-| current, seeds 0–2 | mean 78.90M (78.47–79.34M) |
+| local search, cuOpt start (first plan at about 63 s), seeds 0–2 | mean 78.90M (78.47–79.34M) |
+| current: min-conflicts start (first plan at 6–8 s, 75.46M), seeds 0–2 | mean **80.62M** (80.00 / 81.12 / 80.76M); 79.25–79.99M at 180 s |
 | mirp-cuda column generation | 80.71M in 228 s (bound 83.02M) |
 
 **Older sets** (before the local search; not re-run):
@@ -94,11 +97,12 @@ results; the local search's concurrent LP solves add to this. Seed spread is lar
 
 - **Single runs.** Since the local search, results depend on which local optimum the search
   reaches: per-instance results moved by up to ±8% between versions, and the mirp-cuda example
-  ranges 78.47–79.34M over 3 seeds. Only the mirp-cuda example was checked with several seeds.
+  ranges 80.00–81.12M over 3 seeds. Only the mirp-cuda example was checked with several seeds.
 - **Held-out ho01–04 and stress not re-validated** with the current code.
-- **mirp-cuda example: about 2% below its column-generation solution.** Mandatory production makes
-  the idle and shuttle starts infeasible, so cuOpt spends 60 s finding a start (70.0–74.8M,
-  depending on the run). A start that respects mandatory production is the obvious next step.
+- **mirp-cuda example: slower than column generation.** At 300 s the two are level (mean 80.62M
+  against 80.71M), but at 180 s the solver is still 1–2% behind. Seeds wait in local optima for
+  up to a minute or more until ALNS finds a way out. The min-conflicts repair has only been tested
+  on this instance.
 - **The screen's greedy quantities are pessimistic** (113k against the LP's 129k on f01): it ranks
   moves well, but the exact LP is still needed for every accepted move.
 - **The API keeps jobs in memory.** Use one instance per GPU. It has no authentication.

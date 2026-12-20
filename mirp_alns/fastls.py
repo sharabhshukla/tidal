@@ -27,13 +27,13 @@ REPAIR_DECODE_EVERY = 10  # min_conflicts: steps between exact feasibility check
 VIOLATION_WEIGHT = 1e6  # moves that break more inventory limits than the plan rank last
 
 
-def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, threads: int | None = None,
-                 on_best=None, log=print) -> tuple[Solution, int]:
+def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, threads: int | None,
+                 on_best, log) -> tuple[Solution, int]:
     """Returns the improved plan and the number of steps taken."""
     steps = 0
     tried: set = set()  # ship changes already decoded without improving
     while time.perf_counter() < deadline - 1.0:
-        calls = scr.calls(sol)
+        calls = scr.calls(sol.routes)
         moves = [m for m in scr.moves(calls) if m.changes not in tried]
         if not moves:
             break
@@ -45,7 +45,7 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
             score = np.concatenate([score, _score(scr, calls, pairs, viol0)])
 
         new = None
-        ranked = [(m, r) for m in _diverse(moves, score) if (r := scr.routes_of(sol, m)) is not None]
+        ranked = [(m, r) for m in _diverse(moves, score) if (r := scr.routes_of(sol.routes, m)) is not None]
         for b in range(0, len(ranked), BATCH):
             if time.perf_counter() > deadline - 1.0:
                 break
@@ -62,18 +62,16 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
         log(f"ls step {steps}: {m.kind} ships {list(m.ships)} {sol.profit:.1f} -> {new.profit:.1f} "
             f"({len(moves)} screened)")
         sol = new
-        if on_best:
-            on_best(sol)
+        on_best(sol)
     return sol, steps
 
 
-def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, threads: int | None = None,
-                  log=print) -> Solution | None:
+def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, threads: int | None,
+                  log) -> Solution | None:
     """Repair an infeasible plan (after Minton et al.'s min-conflicts): always take the one-ship change
     that leaves the least inventory violation in the screen, ties by profit, never returning to a plan
     already visited. The screen is pessimistic, so the exact LP is also asked every few steps."""
-    plan = Solution(list(routes), float("-inf"), {})
-    calls = scr.calls(plan)
+    calls = scr.calls(routes)
     visited = {_plan_key(calls)}
     step = 0
     while time.perf_counter() < deadline:
@@ -85,14 +83,14 @@ def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, t
             new = list(calls)
             for v, c in moves[i].changes:
                 new[v] = list(c)
-            if _plan_key(new) not in visited and (r := scr.routes_of(plan, moves[i])) is not None:
+            if _plan_key(new) not in visited and (r := scr.routes_of(routes, moves[i])) is not None:
                 break
         else:
             return None
-        calls, plan, step = new, Solution(r, float("-inf"), {}), step + 1
+        calls, routes, step = new, r, step + 1
         visited.add(_plan_key(calls))
         if viol[i] < 1e-3 or step % REPAIR_DECODE_EVERY == 0:
-            sol = dec.decode(plan.routes, threads=threads)
+            sol = dec.decode(routes, threads=threads)
             log(f"min-conflicts step {step}: violation {viol[i]:.1f} kt, "
                 + (f"feasible, profit {sol.profit:.1f}" if sol else "still infeasible"))
             if sol is not None:

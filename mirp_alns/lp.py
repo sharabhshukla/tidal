@@ -34,13 +34,11 @@ class Builder:
         self.obj.extend(np.broadcast_to(obj, n).tolist()), self.vtype.extend(["I" if integer else "C"] * n)
         return np.arange(start, start + n)
 
-    def row(self, coefs: dict[int, float] | list[tuple[int, float]], lo: float, hi: float) -> int:
+    def row(self, coefs: list[tuple[int, float]], lo: float, hi: float) -> None:
         r = len(self.rlo)
-        items = coefs.items() if isinstance(coefs, dict) else coefs
-        for c, v in items:
+        for c, v in coefs:
             self.rows.append(r), self.cols.append(c), self.vals.append(v)
         self.rlo.append(lo), self.rhi.append(hi)
-        return r
 
     @property
     def n_vars(self) -> int:
