@@ -9,8 +9,8 @@ set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:?set PROJECT_ID}"
 REGION="${REGION:-us-central1}"
-SERVICE="${SERVICE:-mirp-solver}"
-REPO="${REPO:-mirp}"
+SERVICE="${SERVICE:-tidal-solver}"
+REPO="${REPO:-tidal}"
 TAG="${TAG:-$(date +%Y%m%d-%H%M%S)}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE}:${TAG}"
 cd "$(dirname "$0")/.."
