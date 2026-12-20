@@ -18,10 +18,10 @@ Interactive docs: /docs
 from __future__ import annotations
 
 import asyncio
-import json
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import FileResponse
 
 from api.config import Settings
 from api.jobs import FINISHED, JobManager, JobState, check_instance, verification_of
@@ -89,13 +89,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status.HTTP_409_CONFLICT, detail)
         return job.result
 
-    @app.get("/jobs/{job_id}/route-pool")
-    async def read_route_pool(job_id: str) -> list[dict]:
+    @app.get("/jobs/{job_id}/route-pool", response_class=FileResponse)
+    async def read_route_pool(job_id: str) -> FileResponse:
+        """Every route the search kept, as a JSON list: [{ship, profit_of_solution, calls}]."""
         job = get_job(job_id)
         path = job.dir / "route_pool.json"
         if not path.exists():
             raise HTTPException(status.HTTP_409_CONFLICT, f"job {job_id} is {job.status.value}: no route pool yet")
-        return json.loads(path.read_text())
+        return FileResponse(path, media_type="application/json")
 
     @app.delete("/jobs/{job_id}", response_model=Job)
     async def cancel_job(job_id: str) -> Job:

@@ -94,8 +94,14 @@ class Instance:
     def sail_cost(self, ship: Ship, i: int, j: int) -> float:
         return self.distance[i][j] * ship.cost_per_nm
 
-    def port(self, name: str) -> Port:
-        return self.ports[self.port_index[name]]
+    def route_cost(self, ship: Ship, ports: list[int]) -> float:
+        """Charter for the whole horizon plus sailing and the port fee of every leg; 0 for an idle ship."""
+        if not ports:
+            return 0.0
+        c = ship.charter_per_day * self.horizon
+        for i, j in zip(ports, ports[1:]):
+            c += self.sail_cost(ship, i, j) + self.ports[j].port_fee
+        return c
 
 
 def instance_from_dict(d: dict) -> Instance:

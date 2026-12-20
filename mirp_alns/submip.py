@@ -21,16 +21,13 @@ import numpy as np
 
 from mirp_alns.decoder import QTY_EPS, Decoder, Solution, schedule_profit
 from mirp_alns.lp import Builder, solve_cuopt
-from mirp_alns.monolith import add_flow_rows
-from mirp_alns.network import IDLE, OPERATE, TERMINATE
-from mirp_alns.routes import calls_of, window_mask
+from mirp_alns.monolith import add_flow_rows, path_of
+from mirp_alns.network import IDLE, OPERATE, TERMINATE, NetIndex, calls_of
 
 INF = float("inf")
 
 LOOKBACK = 3  # periods before the earliest window start that are modelled
 LOOKAHEAD = 5  # periods after the latest window end that are modelled
-EXACT_DECODE_BELOW = 1.0  # s: re-decode every repair with the full-plan LP while it is this cheap;
-#                           otherwise the plan is stitched from the sub-MIP's own quantities
 SLACK = 1e-6  # widening of the end-of-window intervals: they can be tight to ~1e-7 (LP rounding)
 
 
@@ -210,25 +207,28 @@ def build(dec: Decoder, sol: Solution, free: dict[int, tuple[int, int]]):
     return b, xs, np.clip(x0, b.lb, b.ub), (ta, tb), q, rate
 
 
+def window_mask(ix: NetIndex, route: np.ndarray, t1: int, t2: int) -> np.ndarray:
+    """Free the route inside periods [t1, t2]: keep the route outside the window, any arc
+    whose both ends lie in the window, and arcs linking a route vertex to the window."""
+    net = ix.net
+    tt, ht = ix.tail_time, ix.head_time
+    on_route_v = np.zeros(net.n_vertices, dtype=bool)
+    on_route_v[net.tail[route]] = True
+    on_route_v[net.head[route]] = True
+    inside_t = (tt >= t1) & (tt <= t2)
+    inside_h = (ht >= t1) & (ht <= t2)
+    mask = inside_t & inside_h
+    mask |= on_route_v[net.tail] & inside_h & (tt < t1)
+    mask |= inside_t & on_route_v[net.head] & (ht > t2)
+    mask |= inside_t & (net.head == net.sink)  # the route may end inside the window
+    if t1 <= net.ship.start_period:  # window covers the start: idle and start arcs are free
+        mask |= net.tail == net.source
+    mask[route] = True
+    return mask
+
+
 def routes_from_x(dec: Decoder, xs, x, old) -> list[np.ndarray]:
-    routes = []
-    for v, net in enumerate(dec.nets):
-        if xs[v] is None:
-            routes.append(old[v])
-            continue
-        on = xs[v] >= 0
-        val = np.zeros(net.n_arcs)
-        val[on] = x[xs[v][on]]
-        nxt = {}
-        for a in np.flatnonzero(val > 0.5):
-            nxt.setdefault(int(net.tail[a]), int(a))
-        path, vertex = [], net.source
-        while vertex != net.sink:
-            a = nxt[vertex]
-            path.append(a)
-            vertex = int(net.head[a])
-        routes.append(np.array(path))
-    return routes
+    return [old[v] if xs[v] is None else np.array(path_of(net, xs[v], x)) for v, net in enumerate(dec.nets)]
 
 
 def repair(dec: Decoder, sol: Solution, nb: Neighbourhood, *, seed: int, threads: int | None,
@@ -239,13 +239,12 @@ def repair(dec: Decoder, sol: Solution, nb: Neighbourhood, *, seed: int, threads
         t1 = min(nb.t1, _route_end(dec, v, sol.routes[v]))
         free[v] = (t1, min(nb.t2, t1 + (nb.t2 - nb.t1)))
     b, xs, x0, (ta, tb), q, rate = build(dec, sol, free)
-    res = solve_cuopt(b, time_limit=time_limit, seed=seed, threads=threads, deterministic=False, x0=x0,
-                      callback=False, extra={"presolve": 0})
+    res = solve_cuopt(b, time_limit=time_limit, seed=seed, threads=threads, x0=x0, extra={"presolve": 0})
     info = dict(status=res.status, seconds=res.seconds, n_bin=b.vtype.count("I"))
     if res.x is None:
         return None, info
     routes = routes_from_x(dec, xs, res.x, sol.routes)
-    if dec.seconds / max(1, dec.calls) < EXACT_DECODE_BELOW:
+    if dec.exact_is_cheap():
         return dec.decode(routes, threads=threads), info
     return stitch(dec, sol, routes, res.x, xs, q, rate, ta, tb), info
 

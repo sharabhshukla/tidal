@@ -25,7 +25,7 @@ import numpy as np
 
 from mirp_alns.instance import Instance
 from mirp_alns.lp import Builder
-from mirp_alns.network import OPERATE, ShipNetwork, build_network
+from mirp_alns.network import OPERATE, ShipNetwork
 
 INF = float("inf")
 
@@ -51,9 +51,8 @@ def add_flow_rows(b: Builder, net: ShipNetwork, keep: np.ndarray, xi: np.ndarray
         b.row(items, rhs, rhs)
 
 
-def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
+def build_monolith(inst: Instance, nets: list[ShipNetwork],
                    arc_mask: dict[int, np.ndarray] | None = None, relax: bool = False) -> Monolith:
-    nets = nets or [build_network(inst, s) for s in inst.ships]
     arc_mask = arc_mask or {}
     T = inst.horizon
     b = Builder()
@@ -115,20 +114,28 @@ def build_monolith(inst: Instance, nets: list[ShipNetwork] | None = None,
     return Monolith(inst, nets, b, xs, q, rate)
 
 
+def path_of(net: ShipNetwork, xi: np.ndarray, x: np.ndarray) -> list[int]:
+    """The source-sink arc path selected by solution x (variables xi per arc, -1 = not in the model)."""
+    val = np.zeros(net.n_arcs)
+    on = xi >= 0
+    val[on] = x[xi[on]]
+    nxt = {}  # vertex -> its used arc (the first one, if several)
+    for a in np.flatnonzero(val > 0.5):
+        nxt.setdefault(int(net.tail[a]), int(a))
+    path, vertex = [], net.source
+    while vertex != net.sink:
+        path.append(nxt[vertex])
+        vertex = int(net.head[path[-1]])
+    return path
+
+
 def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
     """Turn a MILP solution vector into the schedule.json format checked by verify.py."""
     inst = m.inst
     ships = []
     for v, (ship, net) in enumerate(zip(inst.ships, m.nets)):
-        val = np.zeros(net.n_arcs)
-        on = m.x[v] >= 0
-        val[on] = x[m.x[v][on]]
-        out = {}  # vertex -> its used arc (the first one, if several)
-        for a in np.flatnonzero(val > 0.5):
-            out.setdefault(int(net.tail[a]), int(a))
-        calls, vertex = [], net.source
-        while vertex != net.sink:
-            a = out[vertex]
+        calls = []
+        for a in path_of(net, m.x[v], x):
             s = int(net.state_of_arc[a])
             if s >= 0:
                 p, t, k = net.states[s]
@@ -140,7 +147,6 @@ def extract_schedule(m: Monolith, x: np.ndarray, tol: float = 1e-7) -> dict:
                         qty = float(x[m.q[v, p, prod, t]])
                         if qty > tol:
                             calls[-1]["operations"].append(dict(period=t, product=prod, quantity=qty))
-            vertex = int(net.head[a])
         ships.append(dict(ship=ship.name, calls=calls))
     ports = {}
     for p, port in enumerate(inst.ports):

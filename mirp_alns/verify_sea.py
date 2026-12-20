@@ -2,15 +2,15 @@
 
 verify.py derives Euclidean distances from port coordinates. This wrapper runs the
 same checks with the instance's own matrix by replacing only that distance lookup; every other
-rule is verify.py's. Instances without `distance_nm` are verified exactly as by verify.py.
+rule is verify.py's. Instances without `distance_nm` are verified exactly as by verify.py, so this is
+the checker the API uses.
 
-    python -m mirp_alns.verify_sea <instance.json> <schedule.json>
+    python -m mirp_alns.verify_sea <instance.json> <schedule.json> [--json]
 """
 
 from __future__ import annotations
 
-import json
-import sys
+import types
 
 from mirp_alns import verify as _v
 
@@ -26,18 +26,11 @@ def _travel(inst: dict):
     return ports, dist
 
 
-def verify(inst: dict, sched: dict) -> dict:
-    _v._travel = _travel
-    try:
-        return _v.verify(inst, sched)
-    finally:
-        _v._travel = _euclidean
+# verify.py's verify() with its own globals, in which _travel is the function above: no shared state
+# is changed, so concurrent calls (the API verifies in worker threads) are safe.
+verify = types.FunctionType(_v.verify.__code__, {**vars(_v), "_travel": _travel}, "verify")
 
 
 if __name__ == "__main__":
-    rep = verify(json.load(open(sys.argv[1])), json.load(open(sys.argv[2])))
-    print(("FEASIBLE" if rep["feasible"] else "INFEASIBLE") + f"  profit={rep['profit_unchecked']:.2f}"
-          f"  ships_used={rep['ships_used']}  errors={rep['n_errors']}")
-    for e in rep["errors"][:20]:
-        print("  ", e)
-    sys.exit(0 if rep["feasible"] else 1)
+    _v._travel = _travel  # verify.py's own CLI (same output, plus --json) with the matrix-aware lookup
+    _v.main()

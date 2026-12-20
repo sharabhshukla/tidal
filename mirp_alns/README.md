@@ -18,7 +18,7 @@ Pipeline:
    - If that plan is infeasible too, min-conflicts repairs it on the GPU screen: the one-ship change
      that leaves the least inventory violation, step by step (`fastls.min_conflicts`).
    - If the repair fails, cuOpt solves the whole sparsified model for up to 60 s to find a first plan
-     (`init.from_monolith`).
+     (`solve.py`).
 2. **Local search** (`fastls.py`, `warpsim.py`). Each step screens about 10,000 candidate route
    changes on the GPU with NVIDIA Warp, one thread per candidate simulating every day, ship and
    tank with a greedy quantity rule (~0.25 s). Candidates are every one-ship move of the plan
@@ -26,7 +26,7 @@ Pipeline:
    activate an idle ship) plus pairs of the best ones on different ships. The 24 best-ranked are
    decoded exactly, 8 LPs at a time, and the best improving one is taken. It runs on every new
    current plan until no ranked move improves.
-3. **ALNS** (`alns.py`), to leave local optima. Destroy operators (`operators/destroy.py`: random
+3. **ALNS** (`alns.py`), to leave local optima. Destroy operators (`destroy.py`: random
    ships, time window, related ships, critical port, product shortfall) choose ships and a time
    window. The repair (`submip.py`) is a cuOpt sub-MIP that models only that window: the past is
    constant, and exact end-of-window intervals keep the fixed future feasible. It is warm-started
@@ -43,14 +43,13 @@ Ship networks are time-space graphs with stay nodes (port, period, k-th period o
 |---|---|
 | `solve.py` | CLI, the pipeline above, trace and route pool output (trace rewritten after every improvement) |
 | `shuttle.py` | full-horizon shuttle start |
-| `init.py` | warm start from a schedule; cuOpt whole-model fallback start |
 | `fastls.py` | local search: screen moves on the GPU, confirm the best with the exact LP |
 | `warpsim.py` | the GPU screen: route moves and their greedy inventory simulation (NVIDIA Warp) |
-| `alns.py`, `operators/` | ALNS loop, destroy operators (the repair is in `submip.py`) |
+| `alns.py`, `destroy.py` | ALNS loop; destroy operators and the lost-sales statistics they rank by (the repair is in `submip.py`) |
 | `submip.py` | time-restricted repair sub-MIP and plan stitching |
-| `decoder.py` | exact LP: quantities, rates and inventories for fixed routes; several plans at once |
-| `screen.py` | per-ship contribution, lost sales and shortfall statistics used by the operators |
-| `routes.py`, `network.py` | route encoding, network masks, time-space networks |
+| `monolith.py`, `lp.py` | the arc-flow model (used by the exact LP, the sub-MIP and the fallback start); sparse builder and cuOpt calls |
+| `decoder.py` | exact LP: quantities, rates and inventories for fixed routes; several plans at once; plans from a schedule |
+| `network.py` | time-space networks, sailing restriction, routes as arc paths |
 | `verify.py` | independent feasibility checker and profit; imports nothing from the solver |
 | `verify_sea.py` | `verify.py`'s rules with an instance's own `distance_nm` matrix (sea routes) |
 

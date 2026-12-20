@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from mirp_alns.screen import lost_sales, product_shortfall, ship_visits
+from mirp_alns.network import calls_of
 from mirp_alns.submip import Neighbourhood
 
 MIN_WINDOW = 10  # periods; shorter windows cannot fit a load-sail-discharge cycle
@@ -20,8 +20,26 @@ class Ctx:
 
     def __init__(self, dec):
         self.inst = dec.inst
+        self.nets = dec.nets
         # free binaries per ship per period (average over the network)
         self.arcs_per_period = np.array([n.n_arcs / dec.inst.horizon for n in dec.nets])
+
+
+def _visits(ctx: Ctx, sol) -> list[list[tuple[int, int, int]]]:
+    """(port index, arrival, departure) per ship."""
+    return [calls_of(ctx.inst, ctx.nets[v], r) for v, r in enumerate(sol.routes)]
+
+
+def lost_sales(inst, sol) -> dict[tuple[int, str], np.ndarray]:
+    """Per consumer tank: rate_max - sales, per period (unmet demand)."""
+    out = {}
+    for p, port in enumerate(inst.ports):
+        if port.is_producer:
+            continue
+        for k, tank in port.tanks.items():
+            sales = np.asarray(sol.schedule["port_rates"][port.name][k])
+            out[p, k] = np.maximum(tank.rate_max - sales, 0.0)
+    return out
 
 
 def _window(ctx: Ctx, rng, ships, size: float, centre: int | None = None) -> tuple[int, int]:
@@ -56,7 +74,7 @@ def time_window(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
 def related_ships(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     """A seed ship and the ships whose visits are closest to it in port and time."""
     inst = ctx.inst
-    visits = ship_visits(inst, sol)
+    visits = _visits(ctx, sol)
     seed = int(rng.integers(len(inst.ships)))
     t1, t2 = _window(ctx, rng, [seed], size / 2)
     mine = [(p, a) for p, a, d in visits[seed] if t1 <= a <= t2] or [(inst.port_index[inst.ships[seed].start_port], t1)]
@@ -84,7 +102,7 @@ def critical_port(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     p, k = top[int(rng.integers(len(top)))]
     arr = lost[p, k]
     centre = int(np.argmax(arr)) + 1 if arr.sum() > 0 else int(rng.integers(1, inst.horizon + 1))
-    visits = ship_visits(inst, sol)
+    visits = _visits(ctx, sol)
 
     def dist(v):
         locs = [q for q, a, d in visits[v] if abs(a - centre) <= 5] or [inst.port_index[inst.ships[v].start_port]]
@@ -98,7 +116,9 @@ def critical_port(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
 def product_shortfall_op(ctx: Ctx, sol, rng, size: float) -> Neighbourhood:
     """Product with the largest unmet demand: free the ships that carry it least, plus idle ships."""
     inst = ctx.inst
-    short = product_shortfall(inst, sol)
+    short = {k: 0.0 for k in inst.products}
+    for (_, k), arr in lost_sales(inst, sol).items():
+        short[k] += float(arr.sum())
     prod = max(sorted(short), key=lambda k: short[k])
     carried = np.zeros(len(inst.ships))
     for e in sol.schedule["ships"]:

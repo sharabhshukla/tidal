@@ -27,8 +27,7 @@ import numpy as np
 import warp as wp
 
 from mirp_alns.decoder import Decoder
-from mirp_alns.network import neighbours
-from mirp_alns.routes import calls_of, route_from_calls
+from mirp_alns.network import calls_of, route_from_calls
 
 wp.config.quiet = True
 DEVICE = "cuda:0"
@@ -218,7 +217,8 @@ class Screen:
             tmin=_f64(tmin), tmax=_f64(tmax), init=_f64(init), rmin=_f64(rmin), rmax=_f64(rmax), price=_f64(price),
             cap=_f64([s.capacity for s in inst.ships]), hand=_f64([s.handling_per_period for s in inst.ships]),
             opc=_f64([s.operating_cost for s in inst.ships]), load0=_f64(load0))
-        self.nb = neighbours(inst, dec.k_neighbours)
+        self.nb = dec.allowed
+        self.tt = [[[inst.travel_time(s, i, j) for j in range(self.P)] for i in range(self.P)] for s in inst.ships]
         self._buf_n = 0
 
     # ---- plan encoding
@@ -246,13 +246,7 @@ class Screen:
         return op, nd
 
     def route_cost(self, v: int, calls) -> float:
-        if not calls:
-            return 0.0
-        inst, ship = self.inst, self.inst.ships[v]
-        c = ship.charter_per_day * inst.horizon
-        for (i, _, _), (j, _, _) in zip(calls, calls[1:]):
-            c += inst.sail_cost(ship, i, j) + inst.ports[j].port_fee
-        return c
+        return self.inst.route_cost(self.inst.ships[v], [p for p, _, _ in calls])
 
     # ---- evaluation
     def _buffers(self, n: int) -> None:
@@ -295,7 +289,7 @@ class Screen:
 
     # ---- moves
     def _tt(self, v, i, j):
-        return self.inst.travel_time(self.inst.ships[v], i, j)
+        return self.tt[v][i][j]
 
     def _ok(self, v, calls) -> bool:
         inst, T = self.inst, self.T

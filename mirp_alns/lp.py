@@ -40,10 +40,6 @@ class Builder:
             self.rows.append(r), self.cols.append(c), self.vals.append(v)
         self.rlo.append(lo), self.rhi.append(hi)
 
-    @property
-    def n_vars(self) -> int:
-        return len(self.lb)
-
     def matrix(self) -> csr_matrix:
         return csr_matrix((self.vals, (self.rows, self.cols)), shape=(len(self.rlo), len(self.lb)))
 
@@ -52,33 +48,19 @@ class Builder:
 class Result:
     status: str
     x: np.ndarray | None
-    objective: float
-    bound: float
     seconds: float
-    incumbents: list = field(default_factory=list)  # MIP: (elapsed s, objective, bound) per incumbent
 
 
 def solve_cuopt(b: Builder, *, time_limit: float, seed: int = 0, threads: int | None = None,
-                deterministic: bool = True, log: bool = False, extra: dict | None = None,
-                x0: np.ndarray | None = None, method: int | None = None, callback: bool = True) -> Result:
-    """Solve with cuOpt. x0 = MIP start or LP primal warm start (complete vector); method = LP method
-    (0 concurrent, 1 PDLP, 2 dual simplex, 3 barrier); callback records MIP incumbents."""
+                extra: dict | None = None, x0: np.ndarray | None = None) -> Result:
+    """Solve a MIP with cuOpt (opportunistic, i.e. non-deterministic, mode). x0 = MIP start
+    (complete vector)."""
     from cuopt.linear_programming import solver
-    from cuopt.linear_programming.internals import GetSolutionCallback
 
-    is_mip = "I" in b.vtype
-    dm = _data_model(b, x0)
-    s = _settings(is_mip, time_limit, seed, threads, deterministic, log, extra, method)
-    incumbents: list = []
+    s = _settings(True, time_limit, seed, threads, extra, None)
     t0 = time.perf_counter()
-    if is_mip and callback:
-        class _CB(GetSolutionCallback):
-            def get_solution(self, solution, solution_cost, solution_bound, user_data):
-                incumbents.append((time.perf_counter() - t0, float(solution_cost[0]), float(solution_bound[0])))
-
-        s.set_mip_callback(_CB(), None)
-    sol = solver.Solve(dm, s)
-    return _result(b, sol, time.perf_counter() - t0, is_mip, incumbents)
+    sol = solver.Solve(_data_model(b, x0), s)
+    return _result(b, sol, time.perf_counter() - t0)
 
 
 def solve_lps(bs: list[Builder], *, time_limit: float, method: int | None = None, extra: dict | None = None,
@@ -91,10 +73,10 @@ def solve_lps(bs: list[Builder], *, time_limit: float, method: int | None = None
 
     def one(b):
         dm = _data_model(b, None)
-        s = _settings(False, time_limit, 0, threads, True, False, extra, method)
+        s = _settings(False, time_limit, 0, threads, extra, method)
         t0 = time.perf_counter()
         sol = solver.Solve(dm, s)
-        return _result(b, sol, time.perf_counter() - t0, False, [])
+        return _result(b, sol, time.perf_counter() - t0)
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(bs)))) as ex:
         return list(ex.map(one, bs))
@@ -117,17 +99,17 @@ def _data_model(b: Builder, x0):
     return dm
 
 
-def _settings(is_mip, time_limit, seed, threads, deterministic, log, extra, method):
+def _settings(is_mip, time_limit, seed, threads, extra, method):
     from cuopt.linear_programming import solver_settings
 
     s = solver_settings.SolverSettings()
     s.set_parameter("time_limit", float(time_limit))
-    s.set_parameter("log_to_console", bool(log))
+    s.set_parameter("log_to_console", False)
     if threads:
         s.set_parameter("num_cpu_threads", int(threads))
     if is_mip:
         s.set_parameter("random_seed", int(seed))
-        s.set_parameter("mip_determinism_mode", 1 if deterministic else 0)
+        s.set_parameter("mip_determinism_mode", 0)
     elif method is not None:
         s.set_parameter("method", int(method))
     for k, v in (extra or {}).items():
@@ -135,12 +117,8 @@ def _settings(is_mip, time_limit, seed, threads, deterministic, log, extra, meth
     return s
 
 
-def _result(b: Builder, sol, seconds: float, is_mip: bool, incumbents: list) -> Result:
+def _result(b: Builder, sol, seconds: float) -> Result:
     status = str(sol.get_termination_reason())
     x = np.asarray(sol.get_primal_solution(), dtype=float)
-    try:
-        bound = float(sol.get_milp_stats()["solution_bound"] if is_mip else sol.get_dual_objective())
-    except Exception:
-        bound = float("nan")
-    has_x = x.size == b.n_vars and np.all(np.isfinite(x)) and status not in ("Infeasible", "NoTermination", "Error")
-    return Result(status, x if has_x else None, float(sol.get_primal_objective()), bound, seconds, incumbents)
+    has_x = x.size == len(b.lb) and np.all(np.isfinite(x)) and status not in ("Infeasible", "NoTermination", "Error")
+    return Result(status, x if has_x else None, seconds)

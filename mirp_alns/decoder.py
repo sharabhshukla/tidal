@@ -19,8 +19,7 @@ import numpy as np
 from mirp_alns.instance import Instance
 from mirp_alns.lp import solve_lps
 from mirp_alns.monolith import Monolith, build_monolith, extract_schedule
-from mirp_alns.network import build_network
-from mirp_alns.routes import NetIndex
+from mirp_alns.network import NetIndex, build_network, neighbours, route_from_calls
 
 QTY_EPS = 1e-7
 
@@ -62,17 +61,33 @@ LP_METHOD = 1  # cuOpt: 0 concurrent, 1 PDLP, 2 dual simplex (CPU), 3 barrier
 LP_EXTRA = {"crossover": True}
 LP_TIME_LIMIT = 120.0
 LP_WORKERS = 8  # LPs solved at once by decode_many
+EXACT_DECODE_BELOW = 1.0  # s: while the mean full-plan LP is this cheap, every ALNS repair is re-decoded
+#                           by it; otherwise repairs are stitched from the sub-MIP's own quantities
 
 
 class Decoder:
     def __init__(self, inst: Instance, k_neighbours: int | None = None):
         self.inst = inst
-        self.k_neighbours = k_neighbours
-        self.nets = [build_network(inst, s, k_neighbours) for s in inst.ships]
+        self.allowed = neighbours(inst, k_neighbours)  # sailing destinations per port
+        self.nets = [build_network(inst, s, self.allowed) for s in inst.ships]
         self.ix = [NetIndex(n, inst.horizon) for n in self.nets]
         self.calls = 0
         self.seconds = 0.0
         self._cache: dict[tuple, Solution] = {}
+
+    def exact_is_cheap(self) -> bool:
+        return self.seconds / max(1, self.calls) < EXACT_DECODE_BELOW
+
+    def from_schedule(self, sched: dict, threads: int | None = None) -> Solution | None:
+        """Re-decode the routes (with their operating periods) of a schedule, e.g. yesterday's plan.
+        None if a route is not in the ship networks or the plan is infeasible."""
+        calls = {e["ship"]: e["calls"] for e in sched["ships"]}
+        try:
+            routes = [route_from_calls(self.inst, self.ix[v], calls.get(s.name, []))
+                      for v, s in enumerate(self.inst.ships)]
+        except KeyError:
+            return None
+        return self.decode(routes, threads=threads)
 
     def model(self, routes: list[np.ndarray]) -> Monolith:
         masks = {}

@@ -14,6 +14,9 @@ is a valid route:
   terminate exit(p,t,k) -> sink                     k >= min_stay or t == horizon
 
 Only states reachable from the start node are built.
+
+A *route* is an int array of arc indices from source to sink. Quantities are never part of a route:
+the decoder decides them.
 """
 
 from __future__ import annotations
@@ -67,9 +70,9 @@ def neighbours(inst: Instance, k: int | None) -> list[set[int]]:
     return out
 
 
-def build_network(inst: Instance, ship: Ship, k_neighbours: int | None = None) -> ShipNetwork:
+def build_network(inst: Instance, ship: Ship, allowed: list[set[int]]) -> ShipNetwork:
+    """`allowed`: sailing destinations per port (see neighbours)."""
     T = inst.horizon
-    allowed = neighbours(inst, k_neighbours)
     ports = inst.ports
     start = inst.port_index[ship.start_port]
     t0 = ship.start_period
@@ -113,3 +116,73 @@ def build_network(inst: Instance, ship: Ship, k_neighbours: int | None = None) -
         i += 1
     return ShipNetwork(ship, states, np.array(tails), np.array(heads), np.array(kinds, dtype=np.int8),
                        np.array(costs, dtype=float), np.array(sarc), 2 + 2 * len(states))
+
+
+IDLE_ROUTE = np.array([0])
+
+
+class NetIndex:
+    """Lookups on one ship network, built once per ship."""
+
+    def __init__(self, net: ShipNetwork, horizon: int):
+        self.net = net
+        n = net.n_vertices
+        vt = np.empty(n)
+        vt[net.source] = net.ship.start_period - 1
+        vt[net.sink] = horizon + 1
+        for s, (_, t, _) in enumerate(net.states):
+            vt[net.entry(s)] = vt[net.exit(s)] = t
+        self.tail_time, self.head_time = vt[net.tail], vt[net.head]  # per arc
+        self.out: list[list[int]] = [[] for _ in range(n)]
+        for a in range(net.n_arcs):
+            self.out[int(net.tail[a])].append(a)
+        self.state_id = {st: s for s, st in enumerate(net.states)}
+        # pass/operate siblings of every stay
+        self.stay_arcs: dict[int, list[int]] = {}
+        for a in np.flatnonzero((net.kind == PASS) | (net.kind == OPERATE)):
+            self.stay_arcs.setdefault(int(net.state_of_arc[a]), []).append(int(a))
+
+    def find(self, tail: int, head: int, kind: int) -> int:
+        for a in self.out[tail]:
+            if self.net.head[a] == head and self.net.kind[a] == kind:
+                return a
+        raise KeyError((tail, head, kind))
+
+
+def route_from_calls(inst: Instance, ix: NetIndex, calls: list[dict]) -> np.ndarray:
+    """Build the arc path of a call list [{port, arrival, departure, ...}]. The ship operates in the periods
+    of the call's operations, or in every period if the call has no "operations" key."""
+    net = ix.net
+    if not calls:
+        return IDLE_ROUTE.copy()
+    path = []
+    prev_exit = None
+    for call in calls:
+        p = inst.port_index[call["port"]]
+        ops = {o["period"] for o in call["operations"]} if "operations" in call else None
+        for t in range(call["arrival"], call["departure"] + 1):
+            s = ix.state_id[(p, t, t - call["arrival"] + 1)]
+            ent, ext = net.entry(s), net.exit(s)
+            if prev_exit is None:
+                path.append(ix.find(net.source, ent, START))
+            else:
+                path.append(ix.find(prev_exit, ent, WAIT if t > call["arrival"] else TRAVEL))
+            want = OPERATE if (ops is None or t in ops) and inst.ports[p].tanks else PASS
+            path.append(ix.find(ent, ext, want))
+            prev_exit = ext
+    path.append(ix.find(prev_exit, net.sink, TERMINATE))
+    return np.array(path)
+
+
+def calls_of(inst: Instance, net: ShipNetwork, route: np.ndarray) -> list[tuple[int, int, int]]:
+    """(port index, arrival, departure) per visit."""
+    calls = []
+    for a in route:
+        s = net.state_of_arc[a]
+        if s < 0:
+            continue
+        p, t, k = net.states[s]
+        if k == 1:
+            calls.append([p, t, t])
+        calls[-1][2] = t
+    return [tuple(c) for c in calls]

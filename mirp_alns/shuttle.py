@@ -17,13 +17,33 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from mirp_alns.decoder import Decoder, Solution
 from mirp_alns.fastls import min_conflicts
-from mirp_alns.init import from_schedule
-from mirp_alns.network import neighbours
-from mirp_alns.routes import IDLE_ROUTE, route_from_calls
-from mirp_alns.screen import ship_contribution
+from mirp_alns.network import IDLE_ROUTE, route_from_calls
 from mirp_alns.warpsim import Screen
+
+
+def _contribution(inst, sol) -> np.ndarray:
+    """Per ship: cargo value moved (discharges at sale price - loads at purchase price) minus own costs.
+    Idle ships score 0."""
+    out = np.zeros(len(inst.ships))
+    for entry in sol.schedule["ships"]:
+        v = inst.ship_index[entry["ship"]]
+        ship, calls = inst.ships[v], entry["calls"]
+        if not calls:
+            continue
+        val = -inst.route_cost(ship, [inst.port_index[c["port"]] for c in calls])
+        periods = set()
+        for call in calls:
+            port = inst.ports[inst.port_index[call["port"]]]
+            for o in call["operations"]:
+                price = port.tanks[o["product"]].price
+                val += o["quantity"] * (price if not port.is_producer else -price)
+                periods.add(o["period"])
+        out[v] = val - ship.operating_cost * len(periods)
+    return out
 
 
 def _remaining_demand(inst, sol):
@@ -115,7 +135,7 @@ def build(dec: Decoder, sol: Solution | None, *, threads: int | None, repair_dea
     first feasible plan. An infeasible shuttle plan is then repaired (fastls.min_conflicts) until
     `repair_deadline`; None if that fails too."""
     inst = dec.inst
-    allowed = neighbours(inst, dec.k_neighbours)
+    allowed = dec.allowed
     rem, sup = _remaining_demand(inst, sol), _supply(inst)
     base = sol.routes if sol is not None else [IDLE_ROUTE] * len(inst.ships)
     routes = list(base)
@@ -144,7 +164,7 @@ def build(dec: Decoder, sol: Solution | None, *, threads: int | None, repair_dea
                 best = min_conflicts(dec, Screen(dec), routes, deadline=repair_deadline,
                                      threads=threads, log=log)
             break
-        contrib = ship_contribution(inst, new)
+        contrib = _contribution(inst, new)
         losers = [v for v in range(len(routes)) if len(routes[v]) > 1 and contrib[v] < 0 and len(base[v]) <= 1]
         log(f"shuttle round {rnd}: profit {new.profit:.1f}, {len(losers)} loss-making ships")
         if best is None or new.profit > best.profit:
@@ -156,7 +176,7 @@ def build(dec: Decoder, sol: Solution | None, *, threads: int | None, repair_dea
     if best is None:
         return None
     # operate only where the LP moved cargo: drops operating costs of empty periods
-    lean = from_schedule(dec, best.schedule, threads)
+    lean = dec.from_schedule(best.schedule, threads)
     if lean is not None and lean.profit > best.profit:
         log(f"shuttle: operate-only-when-moving {best.profit:.1f} -> {lean.profit:.1f}")
         best = lean

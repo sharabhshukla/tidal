@@ -15,7 +15,7 @@ import numpy as np
 
 from mirp_alns.decoder import Decoder, Solution
 from mirp_alns.fastls import local_search
-from mirp_alns.operators.destroy import OPERATORS, Ctx
+from mirp_alns.destroy import OPERATORS, Ctx
 from mirp_alns.submip import repair
 from mirp_alns.warpsim import Screen
 

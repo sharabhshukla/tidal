@@ -52,19 +52,17 @@ def main() -> None:
     ap.add_argument("--trace")
     ap.add_argument("--pool")
     ap.add_argument("--init", help="schedule whose routes are the starting plan")
-    ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
     from mirp_alns import alns, shuttle
     from mirp_alns.decoder import Decoder
-    from mirp_alns.init import from_monolith, from_schedule
     from mirp_alns.instance import load_instance
-    from mirp_alns.routes import IDLE_ROUTE, calls_of
-    from mirp_alns.submip import EXACT_DECODE_BELOW
+    from mirp_alns.lp import solve_cuopt
+    from mirp_alns.monolith import build_monolith, extract_schedule
+    from mirp_alns.network import IDLE_ROUTE, calls_of
 
     def log(msg):
-        if not args.quiet:
-            print(f"[{time.perf_counter() - START:7.1f}s] {msg}", flush=True)
+        print(f"[{time.perf_counter() - START:7.1f}s] {msg}", flush=True)
 
     inst = load_instance(args.instance)
     dec = Decoder(inst, k_neighbours=K_NEIGHBOURS)
@@ -83,7 +81,9 @@ def main() -> None:
         if args.trace:
             _write(Path(args.trace), trace)
 
-    sol = from_schedule(dec, json.loads(Path(args.init).read_text())) if args.init else None
+    sol = dec.from_schedule(json.loads(Path(args.init).read_text())) if args.init else None
+    if args.init and sol is None:
+        log("--init routes are not in the ship networks or are infeasible: shuttle start instead")
     if sol is None:
         idle = dec.decode([IDLE_ROUTE] * len(inst.ships), threads=args.threads)
         if idle is None:
@@ -92,16 +92,17 @@ def main() -> None:
         sol = shuttle.build(dec, idle, threads=args.threads, repair_deadline=time.perf_counter() + budget, log=log)
         if sol is None:
             log(f"no feasible shuttle plan: cuOpt on the whole model for {budget:.0f}s to find a start")
-            sol = from_monolith(dec, time_limit=budget, seed=args.seed, threads=args.threads)
+            m = build_monolith(inst, dec.nets)
+            res = solve_cuopt(m.b, time_limit=budget, seed=args.seed, threads=args.threads)
+            sol = None if res.x is None else dec.from_schedule(extract_schedule(m, res.x))
         if sol is None:
             log("no feasible starting plan found")
             sys.exit(2)
     on_best(sol)
     log(f"initial profit {sol.profit:.2f}")
 
-    avg = dec.seconds / max(1, dec.calls)
-    stitched = avg >= EXACT_DECODE_BELOW  # repairs skip the full-plan LP; polish the best plan once at the end
-    reserve = POLISH_RESERVE * avg if stitched else 0.0
+    stitched = not dec.exact_is_cheap()  # repairs skip the full-plan LP; polish the best plan once at the end
+    reserve = POLISH_RESERVE * dec.seconds / max(1, dec.calls) if stitched else 0.0
     best, st = alns.run(dec, sol, seed=args.seed, threads=args.threads, deadline=deadline - reserve,
                         on_best=on_best, on_accept=record, log=log)
     if stitched:

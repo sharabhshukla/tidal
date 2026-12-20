@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from mirp_alns.instance import instance_from_dict
-from mirp_alns.verify import verify
+from mirp_alns.verify_sea import verify
 
 from api.config import REPO_ROOT, Settings
 from api.schemas import Job, JobResult, JobStatus, Schedule, SolveRequest, Verification
