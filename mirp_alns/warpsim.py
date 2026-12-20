@@ -14,11 +14,8 @@ For every candidate one GPU thread simulates all days, ships and port tanks with
 Estimated profit = sales revenue - purchases - operating cost - route costs. Purchases are counted as
 what must be produced: max(rate_min * T, loaded - (initial - tank_min)) per producer tank, not the
 "produce as much as fits" stock. Route costs (charter, sailing, port fees) are exact per route and
-added on the CPU. The estimate is a screen, not a plan: the best candidates are decoded exactly by
-the LP (decoder.py) before one is accepted.
+added on the CPU.
 """
-
-from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import combinations
@@ -27,15 +24,33 @@ import numpy as np
 import warp as wp
 
 from mirp_alns.decoder import Decoder
-from mirp_alns.network import calls_of, route_from_calls
+from mirp_alns.network import route_from_calls
 
 wp.config.quiet = True
 DEVICE = "cuda:0"
-LOOKAHEAD = 3  # next consumer calls whose tank room drives what a ship loads
+LOOKAHEAD = wp.constant(3)  # next consumer calls whose tank room drives what a ship loads
 MAX_CHANGED = 2  # ships changed by one candidate (kernel layout)
 
 
-# --------------------------------------------------------------------------------------------- kernel
+@wp.func
+def _room(c: int, t: int, v: int, k: int, cs0: int, cs1: int, has: wp.array2d(dtype=wp.int32),
+          tmax: wp.array2d(dtype=wp.float64), base_nd: wp.array3d(dtype=wp.int32),
+          cand_nd: wp.array4d(dtype=wp.int32), inv: wp.array3d(dtype=wp.float64),
+          load: wp.array3d(dtype=wp.float64)) -> wp.float64:
+    """Free tank room for product k at ship v's next consumer calls, minus what it already carries."""
+    zero = wp.float64(0.0)
+    w = zero
+    for j in range(LOOKAHEAD):
+        d = base_nd[t, v, j]
+        if v == cs0:
+            d = cand_nd[c, 0, t, j]
+        elif v == cs1:
+            d = cand_nd[c, 1, t, j]
+        if d >= 0:
+            if has[d, k] == 1:
+                w += wp.max(zero, tmax[d, k] - inv[c, d, k])
+    return wp.max(zero, w - load[c, v, k])
+
 
 @wp.kernel
 def _simulate(T: int, V: int, P: int, K: int,
@@ -99,32 +114,12 @@ def _simulate(T: int, V: int, P: int, K: int,
                 wsum = zero
                 for k in range(K):
                     if has[p, k] == 1:
-                        w = zero
-                        for j in range(3):
-                            d = base_nd[t, v, j]
-                            if v == cs0:
-                                d = cand_nd[c, 0, t, j]
-                            elif v == cs1:
-                                d = cand_nd[c, 1, t, j]
-                            if d >= 0:
-                                if has[d, k] == 1:
-                                    w += wp.max(zero, tmax[d, k] - inv[c, d, k])
-                        wsum += wp.max(zero, w - load[c, v, k])
+                        wsum += _room(c, t, v, k, cs0, cs1, has, tmax, base_nd, cand_nd, inv, load)
                 if wsum > eps and budget > eps:
                     scale = wp.min(wp.float64(1.0), budget / wsum)
                     for k in range(K):
                         if has[p, k] == 1:
-                            w = zero
-                            for j in range(3):
-                                d = base_nd[t, v, j]
-                                if v == cs0:
-                                    d = cand_nd[c, 0, t, j]
-                                elif v == cs1:
-                                    d = cand_nd[c, 1, t, j]
-                                if d >= 0:
-                                    if has[d, k] == 1:
-                                        w += wp.max(zero, tmax[d, k] - inv[c, d, k])
-                            w = wp.max(zero, w - load[c, v, k])
+                            w = _room(c, t, v, k, cs0, cs1, has, tmax, base_nd, cand_nd, inv, load)
                             avail = inv[c, p, k] + flow[c, p, k] + rmax[p, k] - tmin[p, k]
                             q = wp.max(zero, wp.min(w * scale, avail))
                             load[c, v, k] += q
@@ -171,8 +166,6 @@ def _simulate(T: int, V: int, P: int, K: int,
     out_profit[c] = revenue - purchases - opcost
     out_viol[c] = viol
 
-
-# ------------------------------------------------------------------------------------------ host side
 
 @dataclass(frozen=True)
 class Move:
@@ -221,10 +214,6 @@ class Screen:
         self.tt = [[[inst.travel_time(s, i, j) for j in range(self.P)] for i in range(self.P)] for s in inst.ships]
         self._buf_n = 0
 
-    # ---- plan encoding
-    def calls(self, routes) -> list[list[tuple[int, int, int]]]:
-        return [calls_of(self.inst, self.dec.nets[v], r) for v, r in enumerate(routes)]
-
     def ship_rows(self, calls) -> tuple[np.ndarray, np.ndarray]:
         """Per day: the port the ship operates at (-1 at sea/idle) and its next consumer calls."""
         op = np.full(self.T, -1, dtype=np.int32)
@@ -248,7 +237,6 @@ class Screen:
     def route_cost(self, v: int, calls) -> float:
         return self.inst.route_cost(self.inst.ships[v], [p for p, _, _ in calls])
 
-    # ---- evaluation
     def _buffers(self, n: int) -> None:
         if n <= self._buf_n:
             return
@@ -287,10 +275,6 @@ class Screen:
         profit = self.out_profit.numpy()[:n] - cost
         return profit, self.out_viol.numpy()[:n].copy()
 
-    # ---- moves
-    def _tt(self, v, i, j):
-        return self.tt[v][i][j]
-
     def _ok(self, v, calls) -> bool:
         inst, T = self.inst, self.T
         for c, (p, a, d) in enumerate(calls):
@@ -302,7 +286,7 @@ class Screen:
                 return False
             if c:
                 q, _, d0 = calls[c - 1]
-                if q == p or p not in self.nb[q] or a < d0 + self._tt(v, q, p):
+                if q == p or p not in self.nb[q] or a < d0 + self.tt[v][q][p]:
                     return False
         return True
 
@@ -314,7 +298,7 @@ class Screen:
             return None
         d = min(a + length - 1, T)
         if rest:
-            delta = max(0, d + self._tt(v, p, rest[0][0]) - rest[0][1])
+            delta = max(0, d + self.tt[v][p][rest[0][0]] - rest[0][1])
             rest = [(q, b + delta, min(e + delta, T)) for q, b, e in rest if b + delta <= T]
         return head + [(p, a, d)] + rest
 
@@ -339,7 +323,7 @@ class Screen:
                     if not P[p].tanks or (i + 1 < n and p == C[i + 1][0]):
                         continue
                     for length in range(P[p].min_stay, min(P[p].min_stay + 2, P[p].max_stay) + 1):
-                        out.append((v, "insert", self._place(v, C[:i + 1], p, di + self._tt(v, pi, p), length, C[i + 1:])))
+                        out.append((v, "insert", self._place(v, C[:i + 1], p, di + self.tt[v][pi][p], length, C[i + 1:])))
                 out += [(v, "round_trip", m) for m in self._round_trips(v, C, i)]
             for i in range(1, n):
                 pp, _, dp = C[i - 1]
@@ -347,7 +331,7 @@ class Screen:
                     if p == C[i][0] or P[p].kind != P[C[i][0]].kind or (i + 1 < n and p == C[i + 1][0]):
                         continue
                     length = min(max(C[i][2] - C[i][1] + 1, P[p].min_stay), P[p].max_stay)
-                    a = max(C[i][1], dp + self._tt(v, pp, p))
+                    a = max(C[i][1], dp + self.tt[v][pp][p])
                     out.append((v, "swap_port", self._place(v, C[:i], p, a, length, C[i + 1:])))
             for i, (p, a, d) in enumerate(C):
                 out.append((v, "stay+", self._place(v, C[:i], p, a, d - a + 2, C[i + 1:])))
@@ -366,14 +350,14 @@ class Screen:
         for p1 in self.nb[pi]:
             if not P[p1].tanks:
                 continue
-            a1 = di + self._tt(v, pi, p1)
+            a1 = di + self.tt[v][pi][p1]
             d1 = a1 + P[p1].min_stay - 1
             if d1 >= self.T:
                 continue
             for p2 in self.nb[p1]:
                 if not P[p2].tanks or P[p2].kind == P[p1].kind or (i + 1 < n and p2 == C[i + 1][0]):
                     continue
-                m = self._place(v, C[:i + 1] + [(p1, a1, d1)], p2, d1 + self._tt(v, p1, p2), P[p2].min_stay, C[i + 1:])
+                m = self._place(v, C[:i + 1] + [(p1, a1, d1)], p2, d1 + self.tt[v][p1][p2], P[p2].min_stay, C[i + 1:])
                 if m:
                     yield m
 
@@ -392,7 +376,7 @@ class Screen:
         for v, calls in move.changes:
             names = [dict(port=self.inst.ports[p].name, arrival=a, departure=d) for p, a, d in calls]
             try:
-                routes[v] = route_from_calls(self.inst, self.dec.ix[v], names)
+                routes[v] = route_from_calls(self.inst, self.dec.nets[v], names)
             except KeyError:
                 return None
         return routes

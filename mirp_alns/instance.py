@@ -14,15 +14,12 @@ Economics (profit = revenue - purchases - sailing - port - operating - charter):
 Travel time = max(1, ceil(distance / (speed * 24))) periods. The distance is the Euclidean
 distance between port coordinates (nm), rounded to 0.1 nm, unless the instance gives an explicit
 `distance_nm` matrix ({from port: {to port: nm}}, e.g. sea-route distances from searoute).
-verify.py re-derives Euclidean distances from the raw JSON; for instances with `distance_nm`
-use verify_sea.py, which runs the same checks with the given matrix.
+Check plans with verify_sea.py, which honours `distance_nm`.
 """
-
-from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -74,14 +71,14 @@ class Instance:
     products: list[str]
     ports: list[Port]
     ships: list[Ship]
-    raw: dict = field(repr=False, default_factory=dict)
+    distance_nm: dict | None = None  # {from port: {to port: nm}}; None = Euclidean
 
     def __post_init__(self) -> None:
         self.port_index = {p.name: i for i, p in enumerate(self.ports)}
         self.ship_index = {s.name: i for i, s in enumerate(self.ships)}
         n = len(self.ports)
         self.distance = [[0.0] * n for _ in range(n)]
-        given = self.raw.get("distance_nm")
+        given = self.distance_nm
         for i, a in enumerate(self.ports):
             for j, b in enumerate(self.ports):
                 if i != j:
@@ -114,7 +111,7 @@ def instance_from_dict(d: dict) -> Instance:
         for p in d["ports"]
     ]
     ships = [Ship(**{**s, "initial_load": dict(s.get("initial_load", {}))}) for s in d["ships"]]
-    return Instance(d["name"], int(d["horizon"]), list(d["products"]), ports, ships, raw=d)
+    return Instance(d["name"], int(d["horizon"]), list(d["products"]), ports, ships, d.get("distance_nm"))
 
 
 def load_instance(path: str | Path) -> Instance:

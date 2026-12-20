@@ -16,8 +16,6 @@ Stops at the time limit minus a margin for writing output. The trace ([seconds, 
 best) is rewritten after every improvement so callers can follow progress.
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import os
@@ -27,13 +25,10 @@ from pathlib import Path
 
 START = time.perf_counter()
 
-# ---- parameters ---------------------------------------------------------------
 SAFETY_MARGIN = 8.0  # seconds kept free before the time limit for writing output
-K_NEIGHBOURS = 8  # sailing restricted to the 8 nearest ports + 2 nearest producers
 MONOLITH_START_SHARE = 0.2  # fallback start: share of the time limit for cuOpt on the whole model ...
 MONOLITH_START_MAX = 60.0  # ... capped at this many seconds
 POLISH_RESERVE = 2.5  # x the mean full-plan LP time, kept free to polish the best plan at the end
-# --------------------------------------------------------------------------------
 
 
 def _write(path: Path, data) -> None:
@@ -59,21 +54,20 @@ def main() -> None:
     from mirp_alns.instance import load_instance
     from mirp_alns.lp import solve_cuopt
     from mirp_alns.monolith import build_monolith, extract_schedule
-    from mirp_alns.network import IDLE_ROUTE, calls_of
+    from mirp_alns.network import IDLE_ROUTE
 
     def log(msg):
         print(f"[{time.perf_counter() - START:7.1f}s] {msg}", flush=True)
 
     inst = load_instance(args.instance)
-    dec = Decoder(inst, k_neighbours=K_NEIGHBOURS)
+    dec = Decoder(inst)
     deadline = START + args.time_limit - SAFETY_MARGIN
     trace, pool = [], {}
 
     def record(sol):
-        for v, r in enumerate(sol.routes):
+        for v, (r, calls) in enumerate(zip(sol.routes, dec.visits(sol.routes))):
             if len(r) > 1:
-                calls = tuple(calls_of(inst, dec.nets[v], r))
-                pool.setdefault((v, calls), sol.profit)
+                pool.setdefault((v, tuple(calls)), sol.profit)
 
     def on_best(sol):
         trace.append([time.perf_counter() - START, sol.profit])

@@ -1,28 +1,22 @@
-"""Tiny sparse (MI)LP builder and a cuOpt solve wrapper.
-
-Rows are  lo <= A x <= hi.  The objective is minimised.
-"""
-
-from __future__ import annotations
+"""Tiny sparse (MI)LP builder and cuOpt solve calls. Rows are lo <= A x <= hi; the objective is minimised."""
 
 import time
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.sparse import csr_matrix
 
+# Decoder LPs: PDLP on the GPU, then crossover to an exact vertex. PDLP alone (tolerance ~1e-4) breaks
+# handling limits by ~5e-4 kt, which the verifier rejects.
+LP_PARAMS = {"method": 1, "crossover": True}  # cuOpt method 1 = PDLP
+LP_TIME_LIMIT = 120.0
+LP_WORKERS = 8  # LPs solved at once: small PDLP solves are launch-latency bound and overlap well
 
-@dataclass
+
 class Builder:
-    lb: list = field(default_factory=list)
-    ub: list = field(default_factory=list)
-    obj: list = field(default_factory=list)
-    vtype: list = field(default_factory=list)
-    rows: list = field(default_factory=list)
-    cols: list = field(default_factory=list)
-    vals: list = field(default_factory=list)
-    rlo: list = field(default_factory=list)
-    rhi: list = field(default_factory=list)
+    def __init__(self):
+        self.lb, self.ub, self.obj, self.vtype, self.rows, self.cols, self.vals, self.rlo, self.rhi = ([] for _ in range(9))
 
     def var(self, lb: float, ub: float, obj: float = 0.0, integer: bool = False) -> int:
         self.lb.append(lb), self.ub.append(ub), self.obj.append(obj), self.vtype.append("I" if integer else "C")
@@ -40,9 +34,6 @@ class Builder:
             self.rows.append(r), self.cols.append(c), self.vals.append(v)
         self.rlo.append(lo), self.rhi.append(hi)
 
-    def matrix(self) -> csr_matrix:
-        return csr_matrix((self.vals, (self.rows, self.cols)), shape=(len(self.rlo), len(self.lb)))
-
 
 @dataclass
 class Result:
@@ -51,41 +42,29 @@ class Result:
     seconds: float
 
 
-def solve_cuopt(b: Builder, *, time_limit: float, seed: int = 0, threads: int | None = None,
-                extra: dict | None = None, x0: np.ndarray | None = None) -> Result:
-    """Solve a MIP with cuOpt (opportunistic, i.e. non-deterministic, mode). x0 = MIP start
-    (complete vector)."""
-    from cuopt.linear_programming import solver
-
-    s = _settings(True, time_limit, seed, threads, extra, None)
-    t0 = time.perf_counter()
-    sol = solver.Solve(_data_model(b, x0), s)
-    return _result(b, sol, time.perf_counter() - t0)
+def solve_cuopt(b: Builder, *, time_limit: float, seed: int, threads: int | None, extra: dict,
+                x0: np.ndarray) -> Result:
+    """A MIP in cuOpt's opportunistic (non-deterministic) mode, started from x0."""
+    return _solve(b, time_limit, threads, {"random_seed": seed, "mip_determinism_mode": 0, **extra}, x0)
 
 
-def solve_lps(bs: list[Builder], *, time_limit: float, method: int | None = None, extra: dict | None = None,
-              threads: int | None = None, workers: int = 8) -> list[Result]:
-    """Several LPs at once, one cuOpt Solve per thread: small PDLP solves are launch-latency bound, so
-    they overlap well on the GPU (~2.5x the throughput of one at a time)."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    from cuopt.linear_programming import solver
-
-    def one(b):
-        dm = _data_model(b, None)
-        s = _settings(False, time_limit, 0, threads, extra, method)
-        t0 = time.perf_counter()
-        sol = solver.Solve(dm, s)
-        return _result(b, sol, time.perf_counter() - t0)
-
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(bs)))) as ex:
-        return list(ex.map(one, bs))
+def solve_lps(bs: list[Builder], *, threads: int | None) -> list[Result]:
+    """Several decoder LPs at once, one cuOpt Solve per thread."""
+    with ThreadPoolExecutor(max_workers=min(LP_WORKERS, len(bs))) as ex:
+        return list(ex.map(lambda b: _solve(b, LP_TIME_LIMIT, threads, LP_PARAMS, None), bs))
 
 
-def _data_model(b: Builder, x0):
-    from cuopt.linear_programming import data_model
+def _solve(b: Builder, time_limit: float, threads: int | None, params: dict, x0) -> Result:
+    from cuopt.linear_programming import data_model, solver, solver_settings
 
-    A = b.matrix()
+    s = solver_settings.SolverSettings()
+    s.set_parameter("time_limit", float(time_limit))
+    s.set_parameter("log_to_console", False)
+    if threads:
+        s.set_parameter("num_cpu_threads", int(threads))
+    for k, v in params.items():
+        s.set_parameter(k, v)
+    A = csr_matrix((b.vals, (b.rows, b.cols)), shape=(len(b.rlo), len(b.lb)))
     dm = data_model.DataModel()
     dm.set_csr_constraint_matrix(A.data.astype(np.float64), A.indices.astype(np.int32), A.indptr.astype(np.int32))
     dm.set_constraint_lower_bounds(np.asarray(b.rlo, dtype=np.float64))
@@ -96,28 +75,9 @@ def _data_model(b: Builder, x0):
     dm.set_variable_types(np.asarray(b.vtype))
     if x0 is not None:
         dm.set_initial_primal_solution(np.asarray(x0, dtype=np.float64))
-    return dm
-
-
-def _settings(is_mip, time_limit, seed, threads, extra, method):
-    from cuopt.linear_programming import solver_settings
-
-    s = solver_settings.SolverSettings()
-    s.set_parameter("time_limit", float(time_limit))
-    s.set_parameter("log_to_console", False)
-    if threads:
-        s.set_parameter("num_cpu_threads", int(threads))
-    if is_mip:
-        s.set_parameter("random_seed", int(seed))
-        s.set_parameter("mip_determinism_mode", 0)
-    elif method is not None:
-        s.set_parameter("method", int(method))
-    for k, v in (extra or {}).items():
-        s.set_parameter(k, v)
-    return s
-
-
-def _result(b: Builder, sol, seconds: float) -> Result:
+    t0 = time.perf_counter()
+    sol = solver.Solve(dm, s)
+    seconds = time.perf_counter() - t0
     status = str(sol.get_termination_reason())
     x = np.asarray(sol.get_primal_solution(), dtype=float)
     has_x = x.size == len(b.lb) and np.all(np.isfinite(x)) and status not in ("Infeasible", "NoTermination", "Error")

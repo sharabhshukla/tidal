@@ -8,7 +8,6 @@ the checker the API uses.
     python -m mirp_alns.verify_sea <instance.json> <schedule.json> [--json]
 """
 
-from __future__ import annotations
 
 import types
 

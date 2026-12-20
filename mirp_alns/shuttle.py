@@ -13,8 +13,6 @@ Quantities then come from the exact decoder LP over all ships; ships whose decod
 contribution is negative are made idle again. The ALNS improves the result.
 """
 
-from __future__ import annotations
-
 import math
 
 import numpy as np
@@ -48,12 +46,8 @@ def _contribution(inst, sol) -> np.ndarray:
 
 def _remaining_demand(inst, sol):
     """(consumer, product) -> demand over the horizon not covered by stock or current deliveries."""
-    rem = {}
-    for c, port in enumerate(inst.ports):
-        if port.is_producer:
-            continue
-        for k, tank in port.tanks.items():
-            rem[c, k] = max(0.0, tank.rate_max * inst.horizon - (tank.initial - tank.tank_min))
+    rem = {(c, k): max(0.0, tank.rate_max * inst.horizon - (tank.initial - tank.tank_min))
+           for c, port in enumerate(inst.ports) if not port.is_producer for k, tank in port.tanks.items()}
     for e in (sol.schedule["ships"] if sol is not None else []):
         for call in e["calls"]:
             c = inst.port_index[call["port"]]
@@ -61,15 +55,6 @@ def _remaining_demand(inst, sol):
                 if (c, o["product"]) in rem:
                     rem[c, o["product"]] = max(0.0, rem[c, o["product"]] - o["quantity"])
     return rem
-
-
-def _supply(inst):
-    sup = {}
-    for p, port in enumerate(inst.ports):
-        if port.is_producer:
-            for k, tank in port.tanks.items():
-                sup[p, k] = tank.initial - tank.tank_min + tank.rate_max * inst.horizon
-    return sup
 
 
 def _plan_ship(inst, ship, allowed, rem, sup):
@@ -135,18 +120,19 @@ def build(dec: Decoder, sol: Solution | None, *, threads: int | None, repair_dea
     first feasible plan. An infeasible shuttle plan is then repaired (fastls.min_conflicts) until
     `repair_deadline`; None if that fails too."""
     inst = dec.inst
-    allowed = dec.allowed
-    rem, sup = _remaining_demand(inst, sol), _supply(inst)
+    rem = _remaining_demand(inst, sol)
+    sup = {(p, k): tank.initial - tank.tank_min + tank.rate_max * inst.horizon
+           for p, port in enumerate(inst.ports) if port.is_producer for k, tank in port.tanks.items()}
     base = sol.routes if sol is not None else [IDLE_ROUTE] * len(inst.ships)
     routes = list(base)
     used = 0
     for v in sorted(range(len(routes)), key=lambda v: -inst.ships[v].capacity):
         if len(routes[v]) > 1:
             continue
-        calls, est, taken = _plan_ship(inst, inst.ships[v], allowed, rem, sup)
+        calls, est, taken = _plan_ship(inst, inst.ships[v], dec.allowed, rem, sup)
         if est > 0 and len(calls) >= 3:
             try:
-                routes[v] = route_from_calls(inst, dec.ix[v], calls)
+                routes[v] = route_from_calls(inst, dec.nets[v], calls)
                 used += 1
                 continue
             except KeyError as exc:  # a call sequence the sparse network does not contain

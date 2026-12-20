@@ -5,8 +5,6 @@ sub-MIPs are opportunistic (not reproducible, see submip.py), and the loop
 stops at the wall-clock deadline or after MAX_ITERATIONS.
 """
 
-from __future__ import annotations
-
 import math
 import time
 from dataclasses import dataclass, field
@@ -15,7 +13,7 @@ import numpy as np
 
 from mirp_alns.decoder import Decoder, Solution
 from mirp_alns.fastls import local_search
-from mirp_alns.destroy import OPERATORS, Ctx
+from mirp_alns.destroy import OPERATORS
 from mirp_alns.submip import repair
 from mirp_alns.warpsim import Screen
 
@@ -44,7 +42,6 @@ class Stats:
 def run(dec: Decoder, sol0: Solution, *, seed: int, threads: int | None, deadline: float, on_best, on_accept,
         log) -> tuple[Solution, Stats]:
     rng = np.random.default_rng(seed)
-    ctx = Ctx(dec)
     scr = Screen(dec)
     ops = list(OPERATORS)
     weights = np.ones(len(ops))
@@ -76,8 +73,8 @@ def run(dec: Decoder, sol0: Solution, *, seed: int, threads: int | None, deadlin
             break
         i = int(rng.choice(len(ops), p=weights / weights.sum()))
         name = ops[i]
-        nb = OPERATORS[name](ctx, cur, rng, size)
-        new, info = repair(dec, cur, nb, seed=seed * 100003 + st.iterations, threads=threads,
+        ships, t1, t2 = OPERATORS[name](dec, cur, rng, size)
+        new, info = repair(dec, cur, ships, t1, t2, seed=seed * 100003 + st.iterations, threads=threads,
                            time_limit=min(SUBMIP_TIME, left))
         st.iterations += 1
         score = SCORE_REJECTED
@@ -115,6 +112,6 @@ def run(dec: Decoder, sol0: Solution, *, seed: int, threads: int | None, deadlin
             since_improve = 0
         if since_best >= RESTART_AFTER:
             cur, since_best, size = best, 0, SIZE
-        log(f"it {st.iterations:4d} {name:17s} ships={len(nb.ships)} win={nb.t1}-{nb.t2} bin={info['n_bin']} "
+        log(f"it {st.iterations:4d} {name:17s} ships={len(ships)} win={t1}-{t2} bin={info['n_bin']} "
             f"{info['status']} {info['seconds']:.1f}s cur={cur.profit:.1f} best={best.profit:.1f}")
     return best, st

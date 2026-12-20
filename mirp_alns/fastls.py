@@ -9,8 +9,6 @@ One step:
 Stops at a local optimum (none of the TOP improves) or at the deadline.
 """
 
-from __future__ import annotations
-
 import time
 
 import numpy as np
@@ -33,7 +31,7 @@ def local_search(dec: Decoder, scr: Screen, sol: Solution, *, deadline: float, t
     steps = 0
     tried: set = set()  # ship changes already decoded without improving
     while time.perf_counter() < deadline - 1.0:
-        calls = scr.calls(sol.routes)
+        calls = dec.visits(sol.routes)
         moves = [m for m in scr.moves(calls) if m.changes not in tried]
         if not moves:
             break
@@ -71,7 +69,7 @@ def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, t
     """Repair an infeasible plan (after Minton et al.'s min-conflicts): always take the one-ship change
     that leaves the least inventory violation in the screen, ties by profit, never returning to a plan
     already visited. The screen is pessimistic, so the exact LP is also asked every few steps."""
-    calls = scr.calls(routes)
+    calls = dec.visits(routes)
     visited = {_plan_key(calls)}
     step = 0
     while time.perf_counter() < deadline:
@@ -83,12 +81,12 @@ def min_conflicts(dec: Decoder, scr: Screen, routes: list, *, deadline: float, t
             new = list(calls)
             for v, c in moves[i].changes:
                 new[v] = list(c)
-            if _plan_key(new) not in visited and (r := scr.routes_of(routes, moves[i])) is not None:
+            if (key := _plan_key(new)) not in visited and (r := scr.routes_of(routes, moves[i])) is not None:
                 break
         else:
             return None
         calls, routes, step = new, r, step + 1
-        visited.add(_plan_key(calls))
+        visited.add(key)
         if viol[i] < 1e-3 or step % REPAIR_DECODE_EVERY == 0:
             sol = dec.decode(routes, threads=threads)
             log(f"min-conflicts step {step}: violation {viol[i]:.1f} kt, "
