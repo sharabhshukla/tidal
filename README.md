@@ -96,7 +96,7 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/health"
 
 # submit a 3-minute solve, then poll it
 curl -X POST "$URL/jobs" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-     -d "{\"instance\": $(cat mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.json), \"time_limit\": 180}"
+     -d "{\"instance\": $(cat instances/family/heldout/g01_p9c36_s45_k3_30d.json), \"time_limit\": 180}"
 curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>"          # status and best profit so far
 curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>/result"   # verified schedule
 ```
@@ -121,9 +121,9 @@ curl -H "Authorization: Bearer $TOKEN" "$URL/jobs/<job-id>/result"   # verified 
 - **Fetch results promptly.** Results live in the instance's in-memory `/tmp` and vanish when it
   stops. For durable results, store them client-side or mount a Cloud Storage volume as
   `MIRP_API_WORK_DIR`.
-- **CUDA driver.** The L4 driver supports CUDA 13.0 and cuOpt uses the 13.5 runtime, so the image
-  carries NVIDIA's forward-compatibility libraries; `docker/entrypoint.sh` enables them only when the
-  host driver is older than the runtime (`MIRP_CUDA_COMPAT=auto`, `on` or `off`).
+- **CUDA driver.** The L4 driver supports CUDA 13.0 and the image uses CUDA 13.5 libraries. They run
+  on it through CUDA minor-version compatibility, and Warp compiles its kernels to CUBIN when the
+  driver is older than its compiler.
 - **Scaling out.** One instance is one GPU and one solve at a time. For more throughput, put a shared
   queue (for example Pub/Sub or Redis) in front and run one worker instance per GPU.
 
@@ -193,8 +193,8 @@ A problem is one JSON document:
   loading rate, start port and start day;
 - **horizon** in days and the list of **products**.
 
-Sea distances can be given explicitly (`distance_nm`) or derived from coordinates. See
-[mirp_alns/README.md](mirp_alns/README.md) for the full format and the problem generator.
+Sea distances can be given explicitly (`distance_nm`) or derived from coordinates. The
+example files in `instances/` show every field.
 
 ## Development
 
@@ -203,18 +203,19 @@ Requires an NVIDIA GPU with a CUDA 13 driver, and [uv](https://docs.astral.sh/uv
 ```bash
 git clone https://github.com/sharabhshukla/tidal && cd tidal
 uv sync
-uv run python -m mirp_alns.solve mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.json \
+uv run python -m mirp_alns.solve instances/family/heldout/g01_p9c36_s45_k3_30d.json \
     --time-limit 180 --out schedule.json
-uv run python mirp_alns/verify.py mirp_alns/family/heldout/g01_p9c36_s45_k3_30d.json schedule.json
+uv run python mirp_alns/verify.py instances/family/heldout/g01_p9c36_s45_k3_30d.json schedule.json
 uv run uvicorn api.main:app --port 8000      # the REST API, with docs at /docs
 uv run pytest api/tests -q                   # API tests: real solves on the GPU, about 35 s
 ```
 
 | path | contents |
 |---|---|
-| `mirp_alns/` | solver, problem generator, verifier, evaluation harness and data sets |
+| `mirp_alns/` | solver and feasibility checker ([details](mirp_alns/README.md)) |
+| `instances/` | benchmark problems: the 30-day family, mirp-cuda 30 days, early small sets |
 | `api/` | REST API: job queue, live progress, verified results |
-| `Dockerfile`, `docker/` | container image |
+| `Dockerfile` | container image |
 | `REPORT.md` | model, algorithm, results and known limitations |
 | `docs/` | mathematical model reference |
 

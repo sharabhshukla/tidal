@@ -10,7 +10,7 @@ is used).
 
 The compact model is Corollary 1 (Variation B) of `docs/mirp_cg_variations_v4.pdf`, extended to
 several products. It has one time-space network per ship, with stay nodes (port, period, k).
-`mirp_alns/verify.py` (frozen) checks every reported schedule independently.
+`mirp_alns/verify.py` checks every reported schedule independently.
 
 ## Algorithm
 
@@ -44,7 +44,7 @@ several products. It has one time-space network per ship, with stay nodes (port,
 ## Results
 
 All results are verified feasible, seed 0, one run each unless stated. "Default cuOpt" is the
-frozen baseline: cuOpt on the full dense monolith with default settings.
+baseline: cuOpt on the full dense monolith with default settings.
 
 **30-day family** (40–60 ships and ports), RTX 500 Ada laptop GPU (4 GB):
 
@@ -77,7 +77,7 @@ The 180 s result is within 1% of the 300 s result on every family instance.
 
 **Gaps.** The LP relaxation of the monolith is essentially the same as cuOpt's branch-and-bound
 bound (dev01: 25,973 against 25,909; dev06: identical), and 1.3–2× the best profit found. The
-large gaps to `bounds.json` therefore reflect a weak LP, not necessarily weak solutions. For 50
+large gaps to cuOpt's bound therefore reflect a weak LP, not necessarily weak solutions. For 50
 ships and 50 ports, the dense LP (9.5M variables) did not converge on the 4 GB GPU.
 
 **What did not help:** running 4–8 searches at once with CUDA MPS (CPU and GPU

@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from api.config import REPO_ROOT, Settings
 from api.main import create_app
 
-INSTANCE = json.loads((REPO_ROOT / "mirp_alns/data/dev/dev01_p2c6_s4_k3.json").read_text())
+INSTANCE = json.loads((REPO_ROOT / "instances/early/dev01_p2c6_s4_k3.json").read_text())
 
 
 @pytest.fixture(scope="module")

@@ -1,6 +1,6 @@
 """verify.py for instances with an explicit distance matrix (`distance_nm`, e.g. sea routes).
 
-verify.py is frozen and derives Euclidean distances from port coordinates. This wrapper runs the
+verify.py derives Euclidean distances from port coordinates. This wrapper runs the
 same checks with the instance's own matrix by replacing only that distance lookup; every other
 rule is verify.py's. Instances without `distance_nm` are verified exactly as by verify.py.
 

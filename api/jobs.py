@@ -2,7 +2,7 @@
 
 A subprocess per solve isolates cuOpt's GPU memory, makes cancellation a kill, and runs exactly
 the command that was benchmarked. `max_concurrent` solves run at once (1 per GPU by default).
-Every result is checked by the frozen verifier before it is reported as succeeded.
+Every result is checked by the independent verifier before it is reported as succeeded.
 """
 
 from __future__ import annotations

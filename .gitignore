@@ -7,9 +7,7 @@ __pycache__/
 .claude/
 .agents/
 
-# generated outputs (regenerable with mirp_alns.evaluate / mirp_alns.solve / the API)
-mirp_alns/runs/
-mirp_alns/*.log
+# generated outputs
 api_jobs/
 *.tmp
 skills-lock.json

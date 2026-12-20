@@ -1,4 +1,4 @@
-# keep the build context to what the image needs: pyproject/uv.lock/README, mirp_alns code, api, docker/
+# keep the build context to what the image needs: pyproject/uv.lock/README, mirp_alns, api
 .venv
 .git
 .idea
@@ -10,11 +10,5 @@ api/tests
 docs
 .agents
 .claude
-mirp_alns/runs
-mirp_alns/family
-mirp_alns/scale
-mirp_alns/data/heldout
-mirp_alns/data/stress
-mirp_alns/*.log
-mirp_alns/tests
+instances
 Dockerfile
