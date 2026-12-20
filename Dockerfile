@@ -7,7 +7,7 @@
 #
 #   build:  podman build -t mirp-api .         (or docker build)
 #   local:  podman run --rm --device nvidia.com/gpu=all -p 8080:8080 mirp-api   (docker: --gpus all)
-#   deploy: deploy/cloud_run.sh
+#   deploy: Google Cloud Run with an NVIDIA L4 GPU (settings in api/README.md)
 
 ARG CUDA_IMAGE=nvidia/cuda:13.5.1-base-ubuntu24.04
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.14

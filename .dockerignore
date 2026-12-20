@@ -18,5 +18,4 @@ mirp_alns/data/heldout
 mirp_alns/data/stress
 mirp_alns/*.log
 mirp_alns/tests
-deploy
 Dockerfile

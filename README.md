@@ -68,15 +68,21 @@ takes roughly twice as long as on the laptop to reach the same profit: g01 reach
 
 ## Deploy on Google Cloud Run
 
-`deploy/cloud_run.sh` builds the image with Cloud Build, stores it in Artifact Registry and deploys
-a Cloud Run service with one NVIDIA L4 GPU:
+Build the image from the `Dockerfile` into Artifact Registry and deploy it as a Cloud Run service
+with one NVIDIA L4 GPU, from the console or with `gcloud`:
 
 ```bash
-PROJECT_ID=my-project REGION=europe-west1 deploy/cloud_run.sh
+IMAGE=europe-west1-docker.pkg.dev/my-project/tidal/tidal-solver
+gcloud builds submit --region europe-west1 --tag "$IMAGE" --machine-type e2-highcpu-8 --timeout 3600s .
+gcloud run deploy tidal-solver --region europe-west1 --image "$IMAGE" \
+  --gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 8 --memory 32Gi --no-cpu-throttling \
+  --min-instances 0 --max-instances 1 --concurrency 20 --timeout 3600 --port 8080 \
+  --no-allow-unauthenticated
 ```
 
-It needs `gcloud` logged in, the Cloud Run, Cloud Build and Artifact Registry APIs enabled, and Cloud
-Run GPU quota in the region. The service is deployed with authentication required:
+This needs the Cloud Run, Cloud Build and Artifact Registry APIs enabled, an Artifact Registry
+Docker repository (`tidal` above), and Cloud Run GPU quota in the region. Callers authenticate with
+an identity token:
 
 ```bash
 URL=$(gcloud run services describe tidal-solver --region europe-west1 --format 'value(status.url)')
@@ -130,7 +136,7 @@ uv run uvicorn api.main:app --port 8000      # the REST API, with docs at /docs
 |---|---|
 | `mirp_alns/` | solver, problem generator, verifier, evaluation harness and data sets |
 | `api/` | REST API: job queue, live progress, verified results |
-| `Dockerfile`, `docker/`, `deploy/` | container image and the Cloud Run deployment |
+| `Dockerfile`, `docker/` | container image |
 | `experiments/` | research log: hypothesis, result and decision for each experiment |
 | `REPORT.md` | model, algorithm, results and known limitations |
 | `docs/` | mathematical model reference |

@@ -105,10 +105,9 @@ Set these as environment variables.
 # local, with Podman (NVIDIA CDI: `nvidia-ctk cdi generate` once) - Docker works the same with --gpus all
 podman build -t mirp-api .
 podman run --rm --device nvidia.com/gpu=all -p 8080:8080 mirp-api
-
-# Cloud Run: Cloud Build builds the image on Google's side, so no local Docker is needed
-PROJECT_ID=my-project REGION=us-central1 deploy/cloud_run.sh
 ```
+
+The Cloud Build and `gcloud run deploy` commands are in the main [README](../README.md#deploy-on-google-cloud-run).
 
 Local Podman pitfalls seen on this machine:
 
@@ -121,8 +120,8 @@ Local Podman pitfalls seen on this machine:
 
 To push an image built locally instead of using Cloud Build:
 `gcloud auth configure-docker REGION-docker.pkg.dev`, then
-`podman push mirp-api REGION-docker.pkg.dev/PROJECT/REPO/mirp-solver:TAG`, then
-`gcloud run deploy` with `--image` set to that tag and the flags from `deploy/cloud_run.sh`.
+`podman push mirp-api REGION-docker.pkg.dev/PROJECT/REPO/tidal-solver:TAG`, then
+`gcloud run deploy` with `--image` set to that tag and the flags below.
 
 **Image.** The base is `nvidia/cuda:13.5.1-base-ubuntu24.04`. On top of it the build installs
 Python 3.14 and the dependencies locked in `uv.lock` (cuOpt for CUDA 13), then copies only
@@ -133,7 +132,7 @@ cuOpt's wheels use the CUDA 13.5 runtime, so the image carries NVIDIA's forward-
 libraries. `docker/entrypoint.sh` turns them on only when the host driver is older than the
 runtime: they must stay off on newer drivers. To force a choice, set `MIRP_CUDA_COMPAT=on` or `off`.
 
-**Cloud Run settings used by `deploy/cloud_run.sh`, and why:**
+**Cloud Run settings, and why:**
 
 | flag | why |
 |---|---|
@@ -144,7 +143,7 @@ runtime: they must stay off on newer drivers. To force a choice, set `MIRP_CUDA_
 | `--concurrency 20` | status polls run in parallel; solves queue one per GPU anyway |
 | `--timeout 3600` | lets the blocking `POST /solve` wait for long time limits |
 | `--no-allow-unauthenticated` | callers need an identity token (`gcloud auth print-identity-token`) |
-| `--min-instances 0` | scales to zero when idle. Set `MIN_INSTANCES=1` to avoid cold starts, but an idle GPU instance is billed |
+| `--min-instances 0` | scales to zero when idle. Set it to 1 to avoid cold starts, but an idle GPU instance is billed |
 
 **Caveats on Cloud Run:**
 
@@ -153,7 +152,7 @@ runtime: they must stay off on newer drivers. To force a choice, set `MIRP_CUDA_
   the Warp kernel (a few seconds each).
 - **Scale to zero can lose jobs.** With `min-instances 0`, an instance whose only activity is a
   background job can be shut down after the idle period, and the job is lost. Keep polling
-  `GET /jobs/{id}` while it runs, use `POST /solve`, or set `MIN_INSTANCES=1`.
+  `GET /jobs/{id}` while it runs, use `POST /solve`, or set `--min-instances 1`.
 - **Results don't persist.** `/tmp` is in-memory, so results vanish when the instance stops. Fetch
   each result when its job finishes. For durable results, have the client store them, or mount a
   Cloud Storage volume as `MIRP_API_WORK_DIR`.
