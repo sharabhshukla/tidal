@@ -14,7 +14,6 @@ dependencies = [
     "numba>=0.64.0",
     "numpy>=2.4",
     "pydantic>=2.14",
-    "runpod>=2.5.0",
     "scipy>=1.18",
     "searoute>=1.6",
     "uvicorn[standard]>=0.30",

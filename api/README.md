@@ -1,4 +1,4 @@
-# tidal REST API and RunPod worker
+# tidal REST API
 
 FastAPI service around `mirp_alns.solve`. The solver produces a near-optimal schedule for a
 multi-product maritime inventory routing instance within a time limit. The pipeline is:
@@ -118,18 +118,6 @@ Local Podman pitfalls seen on this machine:
   folder and add `podman --cdi-spec-dir <folder> run ...`.
 - **Empty replies from `localhost`.** Use `http://127.0.0.1:8080`: `localhost` may resolve to IPv6
   `::1`, which rootless port mapping doesn't forward.
-
-## RunPod serverless
-
-`api/runpod_handler.py` runs the same job runner as a RunPod queue worker: a job's `input` is a
-`POST /solve` request body and its `output` is the verified result (or `{"error": ...}`).
-`deploy/runpod.sh` creates the template and an endpoint on an RTX 2000 Ada that scales to zero.
-
-```bash
-deploy/runpod.sh
-runpodctl serverless run <endpoint-id> --input '{"instance": {...}, "time_limit": 180}'
-python -m api.runpod_handler --test_input '{"input": {"instance": {...}, "time_limit": 30}}'  # locally
-```
 
 To push an image built locally instead of using Cloud Build:
 `gcloud auth configure-docker REGION-docker.pkg.dev`, then

@@ -1,4 +1,4 @@
-# tidal: MIRP solver REST API (default command) or RunPod serverless worker, cuOpt (CUDA 13) on an NVIDIA GPU.
+# tidal: MIRP solver REST API, cuOpt (CUDA 13) on an NVIDIA GPU.
 #
 # Cloud Run mounts the NVIDIA driver at run time (L4: driver 580 = CUDA 13.0). The cuOpt wheels use
 # the CUDA 13.5 runtime, so the image carries NVIDIA's forward-compatibility libraries (part of the
@@ -7,7 +7,7 @@
 #
 #   build:  podman build -t mirp-api .         (or docker build)
 #   local:  podman run --rm --device nvidia.com/gpu=all -p 8080:8080 mirp-api   (docker: --gpus all)
-#   deploy: deploy/cloud_run.sh (Cloud Run, REST API) or deploy/runpod.sh (RunPod serverless worker)
+#   deploy: deploy/cloud_run.sh
 
 ARG CUDA_IMAGE=nvidia/cuda:13.5.1-base-ubuntu24.04
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.14

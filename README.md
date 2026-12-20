@@ -15,8 +15,8 @@ and [NVIDIA Warp](https://github.com/NVIDIA/warp).
 - **Fast:** a verified plan for 30 days, 50 ships and 50 ports in about 3 minutes, on a 4 GB laptop
   GPU, where cuOpt on the full model finds no solution at all.
 - **Verified:** every plan is checked by an independent verifier before it is returned.
-- **Deployable:** a REST API, a container image, and ready deploy scripts for Google Cloud Run
-  (GPU) and RunPod serverless.
+- **Deployable:** a REST API, a container image, and a deploy script for Google Cloud Run
+  with an NVIDIA L4 GPU.
 
 ## How it works
 
@@ -83,24 +83,19 @@ The image is published to `ghcr.io/sharabhshukla/tidal` on every push to `main`.
 # local container (Podman; with Docker use --gpus all)
 podman run --rm --device nvidia.com/gpu=all -p 8080:8080 ghcr.io/sharabhshukla/tidal
 
-# RunPod serverless endpoint (RTX 2000 Ada, scales to zero)
-deploy/runpod.sh
-runpodctl serverless run <endpoint-id> --input '{"instance": {...}, "time_limit": 180}'
-
 # Google Cloud Run with an L4 GPU
 PROJECT_ID=my-project REGION=us-central1 deploy/cloud_run.sh
 ```
 
 The REST API (job queue, live progress, verified results) is described in
-[api/README.md](api/README.md). A RunPod job takes the same JSON as `POST /solve` and returns the
-same result.
+[api/README.md](api/README.md).
 
 ## Repository
 
 | path | contents |
 |---|---|
 | `mirp_alns/` | the solver (`python -m mirp_alns.solve`), instance generator, verifier, evaluation harness, data sets |
-| `api/` | FastAPI service and the RunPod serverless worker |
+| `api/` | FastAPI service: job queue, live progress, verified results |
 | `Dockerfile`, `docker/`, `deploy/` | container image and deploy scripts |
 | `experiments/` | research log: one folder per experiment with hypothesis, result and decision |
 | `docs/` | model reference (`mirp_cg_variations_v4.pdf`) |
