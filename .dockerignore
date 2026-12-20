@@ -9,7 +9,6 @@ api_jobs
 api/tests
 docs
 experiments
-src
 .agents
 .claude
 mirp_alns/runs

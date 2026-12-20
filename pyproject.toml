@@ -1,8 +1,9 @@
 [project]
-name = "mirp"
+name = "tidal"
 version = "0.1.0"
-description = "Add your description here"
+description = "GPU solver for multi-product maritime inventory routing: ALNS with NVIDIA cuOpt sub-MIPs and an NVIDIA Warp local search"
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "Sharabh Shukla", email = "sharabh2019@gmail.com" }
 ]
@@ -13,18 +14,15 @@ dependencies = [
     "numba>=0.64.0",
     "numpy>=2.4",
     "pydantic>=2.14",
+    "runpod>=2.5.0",
     "scipy>=1.18",
     "searoute>=1.6",
     "uvicorn[standard]>=0.30",
     "warp-lang>=1.20.1",
 ]
 
-[project.scripts]
-mirp = "mirp:main"
-
-[build-system]
-requires = ["uv_build>=0.13.14,<0.14.0"]
-build-backend = "uv_build"
+[tool.uv]
+package = false
 
 [dependency-groups]
 dev = [

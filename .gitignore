@@ -12,3 +12,4 @@ mirp_alns/runs/
 mirp_alns/*.log
 api_jobs/
 *.tmp
+skills-lock.json
