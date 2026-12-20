@@ -57,18 +57,18 @@ Profit of the verified plan on 30-day problems, one run each, on a 4 GB laptop G
 
 | problem | vessels × ports | cuOpt, full model | Tidal, 60 s | Tidal, 180 s | Tidal, 300 s |
 |---|---|---|---|---|---|
-| f01 | 50 × 50 | – | 153,855 | 154,105 | **154,214** |
-| f02 | 40 × 40 | – | 90,727 | 96,569 | **96,569** |
-| f03 | 60 × 60 | – | 245,195 | 253,573 | **253,623** |
-| g01 (held out) | 45 × 45 | no plan | 84,371 | 89,677 | **89,827** |
-| g02 (held out) | 55 × 55 | – | 192,280 | 192,330 | **192,330** |
+| f01 | 50 × 50 | – | 154,407 | 160,117 | **160,167** |
+| f02 | 40 × 40 | – | 91,268 | 99,030 | **99,755** |
+| f03 | 60 × 60 | – | 246,075 | 256,246 | **256,246** |
+| g01 (held out) | 45 × 45 | no plan | 88,216 | 90,962 | **91,806** |
+| g02 (held out) | 55 × 55 | – | 192,979 | 193,079 | **193,079** |
 
 On a global network with real sea-route distances (25 vessels, 15 ports, 5 products) Tidal reaches
-80.6M in 5 minutes (mean of 3 runs, 80.0–81.1M), level with a column-generation solution (80.7M in
-228 s) and about 3% below the proven upper bound (83.0M).
+80.3M in 5 minutes (mean of 3 runs, 79.9–80.8M). That is 0.5% below a column-generation solution
+(80.7M in 228 s) and about 3% below the proven upper bound (83.0M).
 
 On Cloud Run (NVIDIA L4) a solve takes roughly twice as long as on the laptop to reach the same
-profit: g01 reaches 83,550 in 120 s.
+profit (measured on g01 with an earlier version).
 
 ## Deploy on Google Cloud Run
 
@@ -164,7 +164,7 @@ solver crashes, overruns its time limit by the kill grace, or returns a schedule
 - `initial_schedule`: optional warm start, such as yesterday's plan, for rolling re-planning.
 
 **Choosing a time limit.** A first feasible plan is found within 5–10 s on a laptop GPU, and 180 s
-gets within 0.2% of the 300 s result. On Cloud Run allow about twice the laptop time: 180 s there
+gets within 1% of the 300 s result. On Cloud Run allow about twice the laptop time: 180 s there
 gives roughly the laptop's 60–120 s quality.
 
 **Configuration** (environment variables):

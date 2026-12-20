@@ -50,13 +50,13 @@ frozen baseline: cuOpt on the full dense monolith with default settings.
 
 | instance | default cuOpt | ALNS without local search, 300 s | current: 60 s / 180 s / 300 s |
 |---|---|---|---|
-| f01 (50 ships, 50 ports) | – | 128,900 | 153,855 / 154,105 / **154,214** (+19.6%) |
-| f02 (40 ships, 40 ports) | – | 90,225 | 90,727 / 96,569 / **96,569** (+7.0%) |
-| f03 (60 ships, 60 ports) | – | 222,496 | 245,195 / 253,573 / **253,623** (+14.0%) |
-| g01, held-out (45 ships, 45 ports) | no solution | 68,387 | 84,371 / 89,677 / **89,827** (+31.4%) |
-| g02, held-out (55 ships, 55 ports) | not run | 171,647 | 192,280 / 192,330 / **192,330** (+12.1%) |
+| f01 (50 ships, 50 ports) | – | 128,900 | 154,407 / 160,117 / **160,167** (+24.3%) |
+| f02 (40 ships, 40 ports) | – | 90,225 | 91,268 / 99,030 / **99,755** (+10.6%) |
+| f03 (60 ships, 60 ports) | – | 222,496 | 246,075 / 256,246 / **256,246** (+15.2%) |
+| g01, held-out (45 ships, 45 ports) | no solution | 68,387 | 88,216 / 90,962 / **91,806** (+34.2%) |
+| g02, held-out (55 ships, 55 ports) | not run | 171,647 | 192,979 / 193,079 / **193,079** (+12.5%) |
 
-The 180 s result is within 0.2% of the 300 s result on every family instance.
+The 180 s result is within 1% of the 300 s result on every family instance.
 
 **mirp-cuda 30-day global example** (25 ships, 15 ports, 5 products, sea-route distances), 300 s:
 
@@ -64,7 +64,7 @@ The 180 s result is within 0.2% of the 300 s result on every family instance.
 |---|---|
 | ALNS without local search | 74.60M |
 | local search, cuOpt start (first plan at about 63 s), seeds 0–2 | mean 78.90M (78.47–79.34M) |
-| current: min-conflicts start (first plan at 6–8 s, 75.46M), seeds 0–2 | mean **80.62M** (80.00 / 81.12 / 80.76M); 79.25–79.99M at 180 s |
+| current: min-conflicts start (first plan at 6–8 s, 75.46M), seeds 0–2 | mean **80.32M** (80.77 / 79.92 / 80.27M); mean 80.12M at 180 s |
 | mirp-cuda column generation | 80.71M in 228 s (bound 83.02M) |
 
 **Older sets** (before the local search; not re-run):
@@ -97,12 +97,11 @@ results; the local search's concurrent LP solves add to this. Seed spread is lar
 
 - **Single runs.** Since the local search, results depend on which local optimum the search
   reaches: per-instance results moved by up to ±8% between versions, and the mirp-cuda example
-  ranges 80.00–81.12M over 3 seeds. Only the mirp-cuda example was checked with several seeds.
+  ranges 79.92–80.77M over 3 seeds (one run of the previous version reached 81.12M). Only the mirp-cuda example was checked with several seeds.
 - **Held-out ho01–04 and stress not re-validated** with the current code.
-- **mirp-cuda example: slower than column generation.** At 300 s the two are level (mean 80.62M
-  against 80.71M), but at 180 s the solver is still 1–2% behind. Seeds wait in local optima for
-  up to a minute or more until ALNS finds a way out. The min-conflicts repair has only been tested
-  on this instance.
+- **mirp-cuda example: 0.5% below column generation** (mean 80.32M at 300 s against 80.71M in
+  228 s; one of three seeds beats it). Seeds wait in local optima for up to a minute or more until
+  ALNS finds a way out. The min-conflicts repair has only been tested on this instance.
 - **The screen's greedy quantities are pessimistic** (113k against the LP's 129k on f01): it ranks
   moves well, but the exact LP is still needed for every accepted move.
 - **The API keeps jobs in memory.** Use one instance per GPU. It has no authentication.
