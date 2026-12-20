@@ -33,3 +33,18 @@ now ends in different local optima depending on its path, so one run per configu
 separates changes of a few %. On mirp-cuda, diversity is the useful part (+1.3% alone; +0.9% with
 the operators). relocate never won a step; reshuttle and exchange did.
 **Kept:** everything (best sum), pending a multi-seed check.
+
+## Multi-seed check on the mirp-cuda example (user: 3 settings, 3 seeds, 300 s)
+
+| setting | seed 0 / 1 / 2 (M) | mean @180 s | mean @300 s | sd @300 s |
+|---|---|---|---|---|
+| 10k only (61d9cf1) | 78.31 / 78.35 / 78.54 | 78.37 | 78.40 | 0.12 |
+| **10k + diversity** | **79.34 / 78.47 / 78.88** | **78.78** | **78.90** | 0.44 |
+| 10k + operators + diversity | 78.99 / 78.38 / 78.60 | 78.63 | 78.66 | 0.31 |
+
+Starts (cuOpt, not reproducible): 74.65 / 70.01 / 74.78M, the same for all settings per seed.
+Diversity-only wins on every seed; the operators lose 0.24M on average on this instance (they add
+~6,500 candidates that rarely win). Mean gap to mirp-cuda CG (80.71M): 2.2%; best seed 1.7%.
+**Default now:** diversity on, operators off (`fastls.EXTRA = False`; `bench/solve_extra.py` turns
+them on). The single-run family numbers above favoured the operators (+1.2% in total), but they
+swing +-8% per instance; not re-checked with seeds.

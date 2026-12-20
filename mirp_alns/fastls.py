@@ -23,7 +23,7 @@ BATCH = 8  # decoded together (concurrent LPs); the best improving one is taken
 REPLICAS = 10_000  # candidates screened per step: all one-ship moves, then two-ship pairs
 PAIR_TOP = 150  # one-ship moves combined into pairs
 MAX_REUSE = 2  # times one ship change may appear among the moves decoded in a step
-EXTRA = True  # warpmoves operators: relocate, exchange, two_opt, reshuttle
+EXTRA = False  # warpmoves operators (relocate, exchange, two_opt, reshuttle): -0.3% on mirp-cuda over 3 seeds (exp 015)
 CONFIRM = 4  # exact decodes per step, best estimate first
 BLOCKS = False  # rank the top moves with one block-diagonal PDLP (no crossover), confirm exactly
 
